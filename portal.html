@@ -18,7 +18,7 @@
     <div class="auth-layout">
     <section class="portal-card" id="authCard">
       <div class="portal-tabs"><button class="portal-tab active" data-tab="login">Вхід</button><button class="portal-tab" data-tab="reset">Відновити пароль</button></div>
-      <form id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" type="submit">Увійти до кабінету →</button></form>
+      <form id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" id="signInButton" type="submit">Увійти до кабінету →</button></form>
       <form id="resetForm" class="portal-form" hidden><label>Електронна пошта<input type="email" id="resetEmail" autocomplete="email" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
       <p class="portal-message" id="authMessage" role="status"></p>
     </section>
@@ -40,12 +40,15 @@
       <p id="verifyMessage" role="status"></p>
     </section>
     <section id="dashboard" hidden>
-      <div class="dashboard-heading"><div><div class="section-kicker">ОСОБИСТА ІНФОРМАЦІЯ</div><h2 id="welcomeName">Мої навчальні програми</h2></div><span class="account-email" id="accountEmail"></span></div>
+      <div class="dashboard-heading"><div><div class="section-kicker">ОСОБИСТА ІНФОРМАЦІЯ</div><h2 id="welcomeName">Мої навчальні програми</h2></div><div class="account-tools">
+          <p class="account-email" id="accountEmail"></p>
+          <button type="button" class="refresh" id="refreshAccount">Оновити заявки</button>
+        </div></div>
       <div id="enrollmentList" class="enrollment-list" aria-live="polite"><div class="portal-card">Завантаження даних…</div></div>
       <p class="portal-note">Якщо ви здійснили оплату, але статус ще не оновився, зверніться до Центру. Статус змінюється після перевірки надходження коштів.</p>
     </section>
   </div></main>
   <footer class="site-footer"><div class="container footer-bottom"><span>© <span id="year"></span> Державний податковий університет</span><span>People-Centred · Professional Development</span></div></footer>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="/config.js"></script><script src="/portal.js"></script>
+  <script src="/config.js?v=4.0.1"></script><script src="/portal.js?v=4.0.1"></script>
 </body></html>

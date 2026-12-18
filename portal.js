@@ -9,22 +9,54 @@
     message.textContent = cfg.demo ? 'Демонстраційний режим. Вхід ще не підключено.' : 'Вхід тимчасово недоступний. Оновіть сторінку пізніше.';
     return;
   }
-  pending.forEach(el=>el.disabled=false);
   if (!firebase.apps.length) firebase.initializeApp(cfg.firebase);
   const auth = firebase.auth();
   auth.languageCode='uk';
+  let revision=0, renderedUid;
+  let signingIn=false;
+  const signInButton=$('#signInButton');
+
+  // A delayed result from a previous session must never be displayed after sign-out.
+  const isCurrent=(request,user)=>revision===request && !!user.uid && auth.currentUser?.uid===user.uid;
+
+  function within(promise,ms) {
+    let timer;
+    const limit=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Object.assign(new Error('timeout'),{code:'auth/timeout'})),ms);
+    });
+    return Promise.race([promise,limit]).finally(()=>clearTimeout(timer));
+  }
+
+  // Observe the session before binding optional dashboard controls.
+  auth.onAuthStateChanged(displayAccount,()=>{
+    message.textContent='Не вдалося перевірити сеанс. Оновіть сторінку.';
+  });
   document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('active', t === tab));
     $('#loginForm').hidden = tab.dataset.tab !== 'login'; $('#resetForm').hidden = tab.dataset.tab !== 'reset'; message.textContent = '';
   }));
   $('#loginForm').addEventListener('submit', async e => {
-    e.preventDefault(); message.textContent = 'Перевіряємо дані…';
-    try { await auth.signInWithEmailAndPassword($('#email').value.trim(), $('#password').value); message.textContent = ''; }
-    catch (err) { message.textContent = friendlyError(err); }
+    e.preventDefault();
+    if (signingIn) return;
+    signingIn=true;
+    if (signInButton) signInButton.disabled=true;
+    message.textContent='Перевіряємо дані…';
+    try {
+      const result=await within(auth.signInWithEmailAndPassword($('#email').value.trim(), $('#password').value),15000);
+      // Firebase may resolve the sign-in promise before the session notification.
+      const user=auth.currentUser;
+      if (user && user.uid===result?.user?.uid && !authCard.hidden) displayAccount(user);
+      message.textContent='';
+    } catch (err) {
+      message.textContent=friendlyError(err);
+    } finally {
+      signingIn=false;
+      if (signInButton) signInButton.disabled=false;
+    }
   });
   $('#resetForm').addEventListener('submit', async e => {
     e.preventDefault(); message.textContent = 'Надсилаємо лист…';
-    try { await auth.sendPasswordResetEmail($('#resetEmail').value.trim()); message.textContent = 'Якщо для цієї адреси існує обліковий запис, надіслано лист для зміни пароля.'; }
+    try { await within(auth.sendPasswordResetEmail($('#resetEmail').value.trim()),15000); message.textContent = 'Якщо для цієї адреси існує обліковий запис, надіслано лист для зміни пароля.'; }
     catch (err) { message.textContent = friendlyError(err); }
   });
   $('#logoutBtn').addEventListener('click', () => auth.signOut());
@@ -42,16 +74,23 @@
       await displayAccount(auth.currentUser);
     } catch (_) { $('#verifyMessage').textContent='Увійдіть повторно.'; }
   });
-  $('#refreshAccount').addEventListener('click',async e=>{
+  $('#refreshAccount')?.addEventListener('click',async e=>{
     const button=e.currentTarget, user=auth.currentUser;
     if (!user?.emailVerified) return;
     button.disabled=true;
     try {await loadEnrollments(user);} finally {button.disabled=false;}
   });
-  auth.onAuthStateChanged(displayAccount);
-  async function displayAccount(user) {
+  pending.forEach(el=>el.disabled=false);
+
+  function displayAccount(user) {
+    if (user && (!user.uid || user.uid!==auth.currentUser?.uid)) return;
+    if (!user && auth.currentUser) return;
+    if (user && user.emailVerified && !dashboard.hidden && $('#accountEmail').textContent===user.email && renderedUid===user.uid) return;
+    revision++;
+    renderedUid=user?.uid;
+    message.textContent='';
     $('#firstVisit').hidden=!!user;
-    $('#password').value='';
+    if (user) $('#password').value='';
     $('#enrollmentList').replaceChildren();
     $('#accountEmail').textContent='';
     $('#verification').hidden=true;
@@ -62,14 +101,23 @@
     if (!user) { authCard.hidden = false; dashboard.hidden = true; $('#logoutBtn').hidden = true; return; }
     authCard.hidden = true; dashboard.hidden = false; $('#logoutBtn').hidden = false;
     $('#accountEmail').textContent = user.email || ''; $('#welcomeName').textContent = 'Мої навчальні програми';
-    await loadEnrollments(user);
+    return loadEnrollments(user);
   }
   async function loadEnrollments(user) {
+    const request=++revision;
     const list = $('#enrollmentList'); list.innerHTML = '<div class="portal-card">Завантаження реєстрацій…</div>';
     try {
-      const token = await user.getIdToken();
-      const response = await fetch('/api/portal', {method:'GET', headers:{Authorization:'Bearer '+token}});
-      const data = await response.json(); if (auth.currentUser!==user) return; if (!response.ok) throw new Error(data.error || 'Не вдалося отримати дані кабінету.');
+      const token = await within(user.getIdToken(),12000);
+      if (!isCurrent(request,user)) return;
+      const response = await fetch('/api/portal', {
+        method:'GET', cache:'no-store', signal:AbortSignal.timeout?.(30000), headers:{Authorization:'Bearer '+token}
+      });
+      const data = await response.json();
+      if (!isCurrent(request,user)) return;
+      if (!response.ok) {
+        list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
+        return;
+      }
       if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
       list.innerHTML = data.enrollments.map(item => {
         const payment = String(item.paymentStatus || 'Очікує рахунку');
@@ -78,9 +126,12 @@
         const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Центр готує рахунок.</span>'; 
         return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':'Сума рахунку'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}</article>`;
       }).join('');
-    } catch (err) { if (auth.currentUser!==user) return; list.innerHTML = `<div class="portal-card">${escapeHtml(err.message)}</div>`; }
+    } catch (_) {
+      if (!isCurrent(request,user)) return;
+      list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
+    }
   }
-  function friendlyError(err) { const map={'auth/invalid-credential':'Неправильна електронна пошта або пароль.','auth/user-not-found':'Неправильна електронна пошта або пароль.','auth/too-many-requests':'Забагато спроб. Спробуйте пізніше.','auth/network-request-failed':'Помилка мережі. Перевірте підключення.'}; return map[err.code] || 'Сталася помилка. Спробуйте знову.'; }
+  function friendlyError(err) { const map={'auth/timeout':'Сервер довго не відповідає. Перевірте з’єднання та повторіть спробу.','auth/wrong-password':'Неправильна електронна пошта або пароль.','auth/invalid-credential':'Неправильна електронна пошта або пароль.','auth/user-not-found':'Неправильна електронна пошта або пароль.','auth/too-many-requests':'Забагато спроб. Спробуйте пізніше.','auth/network-request-failed':'Помилка мережі. Перевірте підключення.'}; return map[err.code] || 'Сталася помилка. Спробуйте знову.'; }
   function safeHttpsUrl(value) { try { const u = new URL(String(value || '')); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; } }
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 })();
