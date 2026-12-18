@@ -107,6 +107,9 @@ test('Сайт читає лише дозволені поля. Вхід, ізо
   assert.equal(state.sheets.Site.rows[1][0],'');
   activate();submit('r1','a@example.org');submit('r2','b@example.org');
   const db=state.sheets;
+  db.Enrollments.rows[0].push('ProgramID','InvoiceDetails');
+  db.Programs.rows[0].push('price','materials');
+  db.Site.rows[0].push('SyncedPrograms');
   db.Enrollments.rows[1][10]='Оплачено';
   db.Enrollments.rows[1][13]='https://example.org/invoice-a';
   db.Enrollments.rows[2][13]='https://example.org/invoice-b';
@@ -134,9 +137,14 @@ test('Сайт читає лише дозволені поля. Вхід, ізо
     assert.equal(uri.hostname,'sheets.googleapis.com');
     assert.equal(options.headers.Authorization,'Bearer test-sheets');
     const ranges=uri.searchParams.getAll('ranges');
-    const sets={'Programs!A:K':db.Programs.rows,'Site!A1:B2':db.Site.rows,
+    const sets={
+      'Enrollments!Q:R':db.Enrollments.rows.map(r=>r.slice(16,18)),
+      'Access!A:D':[['Email','State','ChangedBy','ChangedAt']],
+      'Posts!A:G':[['ID','Title','Body','Link','State','Created','Updated']],
+      'Brand!A1:C2':[['Primary','Accent','Logo']],
+      'Programs!A:M':db.Programs.rows,'Site!A1:C2':db.Site.rows,
       'Enrollments!A:C':db.Enrollments.rows.map(r=>r.slice(0,3)),'Enrollments!H:N':db.Enrollments.rows.map(r=>r.slice(7,14))};
-    assert.deepEqual(ranges,ranges[0].startsWith('Programs')?['Programs!A:K','Site!A1:B2']:['Enrollments!A:C','Enrollments!H:N']);
+    assert.deepEqual(ranges,ranges[0].startsWith('Programs')?['Programs!A:M','Site!A1:C2','Brand!A1:C2','Posts!A:G']:['Enrollments!A:C','Enrollments!H:N','Enrollments!Q:R','Programs!A:M','Access!A:D']);
     return Response.json({spreadsheetId:id,valueRanges:ranges.map(k=>({values:sets[k]}))});
   };
   const access=()=>request(portal,token({aud:'centre-20930',iss:'https://securetoken.google.com/centre-20930',sub:uid,email:'a@example.org',email_verified:true}));

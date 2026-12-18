@@ -32,6 +32,10 @@
     render();
   }
 
+  function cost(p) {
+    const amount = window.DPU_UI?.money(p.price);
+    return amount ? '<span class="cost">'+safe(amount)+'</span>' : '';
+  }
   function render() {
     const filtered = state.programs.filter(p => {
       const normalize = value => String(value ?? "").toLocaleLowerCase("uk").replace(/[’ʼ`]/g, "'").normalize("NFC");
@@ -59,7 +63,7 @@
         <div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">РЕКОМЕНДОВАНО</span>' : ""}</div>
         <h3>${safe(p.title)}</h3>
         <p class="card-description">${safe(p.shortDescription || p.description || "Детальна інформація про програму доступна на сторінці навчання.")}</p>
-        <div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span></div>
+        <div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>
         <div class="card-bottom"><button class="card-link" data-open="${safe(p.id)}">Детальніше <span>↗</span></button><span class="card-index">${String(index+1).padStart(2,"0")}</span></div>
       </article>`).join("");
     grid.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => openProgram(button.dataset.open)));
@@ -71,12 +75,13 @@
     state.selected = p;
     $("#modalCategory").textContent = p.category || "НАВЧАЛЬНА ПРОГРАМА";
     $("#modalTitle").textContent = p.title || "Навчальна програма";
-    $("#modalMeta").innerHTML = `<span>◷ ${safe(p.hours || "Уточнюється")}</span><span>▤ ${safe(p.format || "Уточнюється")}</span>`;
+    $("#modalMeta").innerHTML = `<span>◷ ${safe(p.hours || "Уточнюється")}</span><span>▤ ${safe(p.format || "Уточнюється")}</span>${cost(p)}`;
     $("#modalDescription").textContent = p.description || "Опис програми буде додано.";
     $("#modalAudience").textContent = p.audience || "Інформація уточнюється.";
     $("#modalResults").textContent = p.results || "Інформація уточнюється.";
     $("#modalAudienceWrap").hidden = !p.audience;
     $("#modalResultsWrap").hidden = !p.results;
+    if($("#publicMaterials"))$("#publicMaterials").innerHTML=window.DPU_UI?.resources(p.materials)||"";
     $("#modalRegister").disabled = !config.googleFormUrl;
     $("#modalRegister").textContent = config.googleFormUrl ? "Зареєструватися →" : "Реєстрація закрита";
     showModal("programModal");
@@ -110,6 +115,7 @@
     if (!el) return;
     el.classList.remove("is-open"); el.setAttribute("aria-hidden","true");
     if (!document.querySelector(".modal-backdrop.is-open")) document.body.classList.remove("modal-open");
+    if (id === "programModal" && $("#publicMaterials")) $("#publicMaterials").innerHTML="";
     if (id === "registrationModal") $("#googleFormFrame").src = "about:blank";
   }
   function resetFilters() {

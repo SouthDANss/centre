@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/shared.css">
 </head>
 <body>
   <div class="topline">
@@ -70,6 +71,10 @@
       </div>
     </section>
 
+    <section class="section container" id="news" hidden>
+      <div class="section-kicker">НОВИНИ ЦЕНТРУ</div>
+      <h2>Оголошення</h2><div class="feed"></div>
+    </section>
     <section class="section about-section" id="about">
       <div class="container about-layout">
         <div>
@@ -155,7 +160,7 @@
       <div class="footer-address"><strong>Державний податковий університет</strong><span>08205, Україна, Київська область,<br>м. Ірпінь, вул. Університетська, 31</span></div>
       <div class="footer-contact"><strong>Зв’язок із Центром</strong><a href="mailto:pidkvalification@dpu.edu.ua">pidkvalification@dpu.edu.ua</a><a href="https://dpu.edu.ua/" target="_blank" rel="noopener">dpu.edu.ua ↗</a></div>
     </div>
-    <div class="container footer-bottom"><span>© <span id="year"></span> Державний податковий університет</span><span>People-Centred · Professional Development</span></div>
+    <div class="container footer-bottom"><span>© <span id="year"></span> Державний податковий університет</span><a href="/admin">Кабінет адміністратора ↗</a></div>
   </footer>
 
   <div class="modal-backdrop" id="programModal" aria-hidden="true">
@@ -168,6 +173,7 @@
         <h3>Про програму</h3><p id="modalDescription"></p>
         <div id="modalAudienceWrap"><h3>Для кого</h3><p id="modalAudience"></p></div>
         <div id="modalResultsWrap"><h3>Результати навчання</h3><p id="modalResults"></p></div>
+        <div id="publicMaterials"></div>
       </div>
       <div class="modal-actions"><button class="button button-primary" id="modalRegister">Зареєструватися <span>→</span></button><span class="modal-hint">Реєстрація через Google Форму</span></div>
     </section>
@@ -188,6 +194,7 @@
   </div>
 
   <script src="/config.js"></script>
-  <script src="/app.js"></script>
+  <script src="/shared.js"></script>
+  <script src="/app.js?v=5.0.0"></script>
 </body>
 </html>

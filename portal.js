@@ -93,6 +93,7 @@
     if (user) $('#password').value='';
     $('#enrollmentList').replaceChildren();
     $('#accountEmail').textContent='';
+    if($('#adminLink'))$('#adminLink').hidden=true;
     $('#verification').hidden=true;
     $('#verifyMessage').textContent='';
     if (user && !user.emailVerified) {
@@ -114,6 +115,7 @@
       });
       const data = await response.json();
       if (!isCurrent(request,user)) return;
+      if($('#adminLink'))$('#adminLink').hidden=!(response.ok && data.canAdmin);
       if (!response.ok) {
         list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
         return;
@@ -123,8 +125,8 @@
         const payment = String(item.paymentStatus || 'Очікує рахунку');
         const paid = /^(оплачено|сплачено)$/i.test(payment);
         const invoiceHref = safeHttpsUrl(item.invoiceUrl);
-        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Центр готує рахунок.</span>'; 
-        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':'Сума рахунку'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}</article>`;
+        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : item.invoice || paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Центр готує рахунок.</span>'; 
+        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${window.DPU_UI?.resources(item.materials)||""}</article>`;
       }).join('');
     } catch (_) {
       if (!isCurrent(request,user)) return;

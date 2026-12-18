@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#102b55">
+  <title>Кабінет адміністратора | ДПУ</title>
+  <link rel="icon" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/shared.css">
+</head>
+<body>
+  <main id="gate">
+    <aside class="facade">
+      <a class="wordmark" href="/"><span class="brand-mark"><span>Д</span><i></i></span>Державний податковий<br>університет</a>
+      <div class="hero-title"><div class="overline">ДПУ · ІРПІНЬ</div><h1>Центр<br>професійного<br>розвитку</h1><p>у системі управління державними фінансами</p></div>
+      <svg aria-hidden="true" class="architecture" viewBox="0 0 680 345" fill="none" stroke="currentColor" stroke-width="1.3">
+        <defs>
+          <g id="column"><path d="M0 0h56v9H0zM3 9h50v7H3zM7 16h42l-4 8H11zM11 24h34l2 126H9zM7 150h42v7H7zM3 157h50v8H3zM0 165h56v10H0zM16 27l-2 120m9-120-1 120m6-120v120m6-120 1 120m5-120 2 120"/></g>
+          <pattern id="teeth" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M3 0v7h6V0"/></pattern>
+        </defs>
+        <path d="M6 105 340 5l334 100v9H6zM6 114h668M38 105l302-90 302 90H38ZM98 96l242-72 242 72H98ZM14 114h652v13H14zM21 127h638v17H21zM17 144h646v6H17z"/>
+        <path d="M21 115h636v11H21z" fill="url(#teeth)"/>
+        <circle cx="340" cy="64" r="23"/><circle cx="340" cy="64" r="18"/>
+        <path d="M331 55h18v11l-9 8-9-8zM340 55v19m-9-15 9 7 9-7"/>
+        <g transform="translate(36 150)"><use href="#column"/><use href="#column" x="110"/><use href="#column" x="220"/><use href="#column" x="332"/><use href="#column" x="442"/><use href="#column" x="552"/></g>
+        <path d="M23 325h634v8H23zM10 333h660v9H10zM0 342h680"/>
+      </svg>
+    </aside>
+    <section class="access">
+      <a class="back" href="/">← На головну</a>
+      <div class="signin">
+        <div class="overline">СЛУЖБОВИЙ ВХІД</div>
+        <h2>Кабінет адміністратора</h2>
+        <p id="hint">Використовуйте пошту, якій власник надав доступ.</p>
+        <form id="login" class="stack">
+          <label>Електронна пошта<input type="email" name="email" placeholder="name@example.com" autocomplete="username" required></label>
+          <label>Пароль<input type="password" name="password" placeholder="Ваш пароль" autocomplete="current-password" required></label>
+          <button class="primary" id="enter" disabled>Увійти <span>→</span></button>
+          <div class="line"><button type="button" class="link" id="reset">Забули пароль?</button><button type="button" class="link" id="create">Перший вхід</button></div>
+        </form>
+        <div id="signed" hidden>
+          <strong id="identity"></strong>
+          <div class="actions"><button id="verify" hidden>Надіслати лист для підтвердження</button><button id="retry" class="primary">Перевірити доступ</button><button data-logout>Змінити акаунт</button></div>
+        </div>
+        <div id="loginMessage" role="status">Завантаження…</div>
+        <div class="student">Навчаєтеся в Центрі? <a href="/portal">Кабінет слухача ↗</a></div>
+      </div>
+    </section>
+  </main>
+  <main id="desk" hidden>
+    <aside class="rail"><a class="wordmark" href="/"><span class="brand-mark"><span>Д</span><i></i></span>Центр професійного<br>розвитку</a>
+      <nav id="menu" aria-label="Розділи керування"></nav>
+      <div class="rail-foot"><span id="role"></span><b id="who"></b><button data-logout>Вийти з кабінету</button></div>
+    </aside>
+    <section class="workspace">
+      <header><a href="/" target="_blank" rel="noopener">Відкрити сайт ↗</a><a href="/portal">Кабінет слухача</a><button class="link" id="reload">↻ Оновити</button><button class="link mobile" data-logout>Вийти</button></header>
+      <div class="content">
+        <div class="line"><h1 id="title"></h1><div id="tools"></div></div>
+        <div role="status" id="notice"></div>
+        <div id="view"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="modalHeading">
+    <div class="line cap"><h2 id="modalHeading"></h2><button type="button" data-close aria-label="Закрити">×</button></div>
+    <div id="panel"></div>
+    <div id="feedback" role="alert"></div>
+  </dialog>
+  <noscript>Для роботи кабінету увімкніть JavaScript.</noscript>
+  <script src="/config.js"></script><script src="/shared.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
