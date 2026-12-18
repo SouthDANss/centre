@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b55"><title>Кабінет слухача | ДПУ</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/portal.css">
+</head>
+<body class="portal-page">
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="/"><span class="brand-mark"><span>Д</span><i></i></span><span class="brand-copy"><strong>ЦЕНТР ПРОФЕСІЙНОГО РОЗВИТКУ</strong><small>у системі управління державними фінансами</small></span></a>
+    <nav class="main-nav portal-nav"><a href="/">На головну</a><button class="nav-cta" id="logoutBtn" hidden>Вийти</button></nav>
+  </div></header>
+  <main class="portal-main"><div class="container portal-container">
+    <div class="section-kicker">ДЕРЖАВНИЙ ПОДАТКОВИЙ УНІВЕРСИТЕТ</div>
+    <h1>Кабінет <em>слухача</em></h1>
+    <p class="portal-lead">Керуйте реєстраціями, переглядайте рахунки та відстежуйте статус оплати.</p>
+    <section class="portal-card" id="authCard">
+      <div class="portal-tabs"><button class="portal-tab active" data-tab="login">Вхід</button><button class="portal-tab" data-tab="reset">Відновити пароль</button></div>
+      <form id="loginForm" class="portal-form"><label>Email<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" type="submit">Увійти до кабінету →</button></form>
+      <form id="resetForm" class="portal-form" hidden><label>Email<input type="email" id="resetEmail" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
+      <p class="portal-message" id="authMessage" role="status"></p>
+      <p class="portal-help">Ще не зареєстровані? <a href="/#catalog">Оберіть програму та заповніть реєстраційну Google Form</a>. Після опрацювання заявки на вашу пошту надійде лист для встановлення пароля.</p>
+    </section>
+    <section class="portal-card" id="verification" hidden>
+      <h2>Підтвердьте електронну пошту</h2>
+      <p>Щоб відкрити свої заявки, отримайте лист і перейдіть за посиланням у ньому. Потім поверніться сюди.</p>
+      <button class="button button-primary" id="sendVerify">Надіслати лист</button>
+      <button class="button" id="checkVerify">Я підтвердив адресу</button>
+      <p id="verifyMessage" role="status"></p>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="dashboard-heading"><div><div class="section-kicker">ОСОБИСТА ІНФОРМАЦІЯ</div><h2 id="welcomeName">Мої навчальні програми</h2></div><span class="account-email" id="accountEmail"></span></div>
+      <div id="enrollmentList" class="enrollment-list"><div class="portal-card">Завантаження даних…</div></div>
+      <p class="portal-note">Якщо ви здійснили оплату, але статус ще не оновився, зверніться до Центру. Статус змінюється після перевірки надходження коштів.</p>
+    </section>
+  </div></main>
+  <footer class="site-footer"><div class="container footer-bottom"><span>© <span id="year"></span> Державний податковий університет</span><span>People-Centred · Professional Development</span></div></footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="/config.js"></script><script src="/portal.js"></script>
+</body></html>

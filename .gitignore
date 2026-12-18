@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+.env
+.env.*
+node_modules/
+.vercel/
+.clasp*
+firebase-debug*.log
+npm-debug*.log

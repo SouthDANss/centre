@@ -1,13 +1,12 @@
-/*
- * НАЛАШТУВАННЯ САЙТУ
- * 1. Вставте URL вебзастосунку Google Apps Script у appsScriptUrl.
- * 2. Вставте посилання Google Form у googleFormUrl.
- *    Для вбудовування найкраще використовувати URL з пункту Google Forms:
- *    Надіслати → <> (HTML-код) → скопіювати адресу src="...".
- */
-window.DPU_SITE_CONFIG = {
-  appsScriptUrl: "PASTE_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE",
-  googleFormUrl: "PASTE_GOOGLE_FORM_EMBED_URL_HERE",
-  // Якщо у кожної програми своя форма, додайте в таблицю окремий registrationUrl.
-  siteName: "Центр професійного розвитку ДПУ"
-};
+// Дані з’являються автоматично після налаштування Production у Vercel.
+// Відповідь містить лише публічні поля. Секрет і URL сервера лишаються у Vercel.
+window.DPU_CONFIG_READY = (async () => {
+  try {
+    const response=await fetch('/api/catalog',{headers:{Accept:'application/json'}});
+    if (response.status===404 && ['localhost','127.0.0.1'].includes(location.hostname)) return {demo:true};
+    if (!response.ok) throw Error();
+    const cfg=await response.json();
+    if (!cfg.demo && (!cfg.firebase?.apiKey || !Array.isArray(cfg.programs))) throw Error();
+    return cfg;
+  } catch (_) { return {unavailable:true}; }
+})();

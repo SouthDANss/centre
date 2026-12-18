@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const config = window.DPU_SITE_CONFIG || {};
+  let config = {};
   const samplePrograms = [
     {id:"demo-01",title:"Ефективне управління публічними фінансами",category:"Публічні фінанси",hours:"30 годин",format:"Дистанційна",audience:"Державні службовці, посадові особи місцевого самоврядування та фахівці фінансових підрозділів.",description:"Ознайомлення з актуальними підходами до управління публічними фінансами, бюджетного планування та контролю за використанням бюджетних ресурсів.",results:"Учасники поглиблять знання з управління публічними фінансами, навчаться застосовувати сучасні інструменти бюджетного планування та аналізувати фінансові рішення.",featured:true,status:"active"},
     {id:"demo-02",title:"Практичні аспекти оподаткування та податкового адміністрування",category:"Оподаткування",hours:"30 годин",format:"Змішана",audience:"Працівники податкових органів та фахівці, діяльність яких пов’язана з оподаткуванням.",description:"Практичний розгляд актуальних питань оподаткування, адміністрування податків і зборів та застосування податкового законодавства.",results:"Учасники систематизують знання податкового законодавства та відпрацюють підходи до вирішення практичних ситуацій.",featured:false,status:"active"},
@@ -15,50 +15,21 @@
   const $ = (selector) => document.querySelector(selector);
   const grid = $("#programGrid");
   const safe = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-  const isConfigured = (url) => typeof url === "string" && /^https:\/\/script\.google\.com\/macros\/s\//.test(url);
-
   async function loadPrograms() {
-    const endpoint = config.appsScriptUrl;
-    if (isConfigured(endpoint)) {
-      try {
-        const payload = await loadJsonp(endpoint);
-        const list = Array.isArray(payload) ? payload : payload.programs;
-        if (!Array.isArray(list)) throw new Error(payload.message || "Неправильний формат відповіді");
-        state.programs = list.filter(p => String(p.status || "active").toLowerCase() !== "hidden" && String(p.status || "active").toLowerCase() !== "архів");
-        $("#dataNote").textContent = "Каталог синхронізовано з Google Sheets.";
-      } catch (error) {
-        state.programs = samplePrograms;
-        $("#dataNote").textContent = "Не вдалося завантажити Google Sheets. Показано демонстраційні програми. Перевірте налаштування Apps Script.";
-        console.error(error);
-      }
-    } else {
-      state.programs = samplePrograms;
-      $("#dataNote").textContent = "Демонстраційний каталог. Щоб показувати ваші програми, підключіть Google Sheets у файлі config.js.";
+    config = await window.DPU_CONFIG_READY;
+    if (!config || config.unavailable) {
+      grid.innerHTML='<div class="empty-state">Каталог тимчасово недоступний. Спробуйте оновити сторінку.</div>';
+      $("#dataNote").textContent="";
+      return;
     }
+    state.programs = config.demo ? samplePrograms : config.programs;
+    $("#dataNote").textContent = config.demo ? "Демонстраційний каталог. Реєстрація закрита." :
+      (!config.googleFormUrl ? "Реєстрація поки закрита." : "");
+    const cats = ['Усі програми', ...new Set(state.programs.map(p=>p.category).filter(Boolean))];
+    $("#categoryFilters").innerHTML=cats.map((c,i)=>`<button class="category-chip ${i?'':'active'}" data-category="${safe(c)}">${safe(c)}</button>`).join('');
+    const formats=[...new Set(state.programs.map(p=>p.format).filter(Boolean))];
+    $("#formatFilter").innerHTML='<option value="">Усі формати</option>'+formats.map(f=>`<option>${safe(f)}</option>`).join('');
     render();
-  }
-
-
-  // JSONP використовується замість fetch, щоб уникнути CORS-обмежень Apps Script.
-  function loadJsonp(endpoint) {
-    return new Promise((resolve, reject) => {
-      const callbackName = "dpuCatalogCallback";
-      const script = document.createElement("script");
-      const timeout = window.setTimeout(() => finish(new Error("Час очікування Google Apps Script вичерпано")), 15000);
-      function cleanup() {
-        window.clearTimeout(timeout);
-        script.remove();
-        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-      }
-      function finish(error, data) {
-        cleanup();
-        if (error) reject(error); else resolve(data);
-      }
-      window[callbackName] = data => finish(null, data);
-      script.onerror = () => finish(new Error("Помилка завантаження Google Apps Script"));
-      script.src = endpoint + (endpoint.includes("?") ? "&" : "?") + "callback=" + callbackName + "&_=" + Date.now();
-      document.head.appendChild(script);
-    });
   }
 
   function render() {
@@ -70,6 +41,10 @@
     });
     $("#visibleCount").textContent = filtered.length;
     $("#statPrograms").textContent = state.programs.length;
+    if (!state.programs.length) {
+      grid.innerHTML='<div class="empty-state">Наразі немає відкритих програм.</div>';
+      return;
+    }
     if (!filtered.length) {
       grid.innerHTML = '<div class="empty-state"><span>⌕</span><h3>За вашим запитом нічого не знайдено</h3><p>Спробуйте змінити пошуковий запит або фільтри.</p><button class="reset-button" id="resetFilters">Скинути фільтри</button></div>';
       $("#resetFilters").addEventListener("click", resetFilters);
@@ -98,28 +73,24 @@
     $("#modalResults").textContent = p.results || "Інформація уточнюється.";
     $("#modalAudienceWrap").hidden = !p.audience;
     $("#modalResultsWrap").hidden = !p.results;
+    $("#modalRegister").disabled = !config.googleFormUrl;
+    $("#modalRegister").textContent = config.googleFormUrl ? "Зареєструватися →" : "Реєстрація закрита";
     showModal("programModal");
   }
 
   function openRegistration(program) {
     const p = program || state.selected;
-    const url = (p && p.registrationUrl) || config.googleFormUrl || "";
-    $("#registrationProgramName").textContent = p ? `Програма: ${p.title}` : "Заповніть форму, щоб надіслати заявку на навчання.";
-    const iframe = $("#googleFormFrame");
-    const fallback = $("#formFallback");
+    if (!config.googleFormUrl || !p) return;
+    const url = new URL(config.googleFormUrl);
+    if (url.origin!=="https://docs.google.com" || !url.pathname.startsWith('/forms/')) return;
+    if (config.entry) url.searchParams.set(config.entry,p.title);
+    $("#registrationProgramName").textContent = p.title;
     const external = $("#externalFormLink");
-    if (url && /^https:\/\/(docs\.google\.com\/forms\/|docs\.google\.com\/forms\/d\/e\/)/.test(url)) {
-      iframe.src = url;
-      iframe.hidden = false;
-      fallback.hidden = true;
-      external.href = url.replace("viewform?embedded=true", "viewform").replace("?embedded=true", "");
-      external.hidden = false;
-    } else {
-      iframe.src = "about:blank";
-      iframe.hidden = true;
-      fallback.hidden = false;
-      external.hidden = true;
-    }
+    external.href = url.href;
+    external.hidden = false;
+    url.searchParams.set("embedded","true");
+    $("#googleFormFrame").src=url.href;
+    $("#formFallback").hidden = true;
     hideModal("programModal");
     showModal("registrationModal");
   }

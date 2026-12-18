@@ -1,0 +1,7 @@
+tools/
+google-apps-script/
+tests/
+START-WINDOWS.cmd
+*.md
+.clasp*
+.env*
