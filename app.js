@@ -43,7 +43,10 @@
     $("#visibleCount").textContent = filtered.length;
     $("#statPrograms").textContent = state.programs.length;
     if (!state.programs.length) {
-      grid.innerHTML='<div class="empty-state">Наразі немає відкритих програм.</div>';
+      for(const id of ["#catalogTools","#catalogCount","#catalogIntro","#categoryFilters","#dataNote"]) {
+        const element=$(id); if(element) element.hidden=true;
+      }
+      grid.innerHTML='<div class="intake-closed"><div><h3>Набір наразі закрито</h3><p>Тут з’являться програми, коли Центр відкриє реєстрацію. Якщо ви вже подали заявку, перевірте її у своєму кабінеті.</p></div><a class="button button-primary" href="/portal">Кабінет слухача <span>→</span></a></div>';
       return;
     }
     if (!filtered.length) {

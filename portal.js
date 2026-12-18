@@ -42,8 +42,15 @@
       await displayAccount(auth.currentUser);
     } catch (_) { $('#verifyMessage').textContent='Увійдіть повторно.'; }
   });
+  $('#refreshAccount').addEventListener('click',async e=>{
+    const button=e.currentTarget, user=auth.currentUser;
+    if (!user?.emailVerified) return;
+    button.disabled=true;
+    try {await loadEnrollments(user);} finally {button.disabled=false;}
+  });
   auth.onAuthStateChanged(displayAccount);
   async function displayAccount(user) {
+    $('#firstVisit').hidden=!!user;
     $('#password').value='';
     $('#enrollmentList').replaceChildren();
     $('#accountEmail').textContent='';
@@ -63,17 +70,17 @@
       const token = await user.getIdToken();
       const response = await fetch('/api/portal', {method:'GET', headers:{Authorization:'Bearer '+token}});
       const data = await response.json(); if (auth.currentUser!==user) return; if (!response.ok) throw new Error(data.error || 'Не вдалося отримати дані кабінету.');
-      if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Form інформація з’явиться тут.</div>'; return; }
+      if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
       list.innerHTML = data.enrollments.map(item => {
         const payment = String(item.paymentStatus || 'Очікує рахунку');
         const paid = /^(оплачено|сплачено)$/i.test(payment);
         const invoiceHref = safeHttpsUrl(item.invoiceUrl);
-        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Завантажити рахунок ↗</a>` : '<span class="portal-note">Рахунок готується. Будь ласка, очікуйте.</span>'; 
-        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №:</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>До сплати:</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}</article>`;
+        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Центр готує рахунок.</span>'; 
+        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':'Сума рахунку'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}</article>`;
       }).join('');
     } catch (err) { if (auth.currentUser!==user) return; list.innerHTML = `<div class="portal-card">${escapeHtml(err.message)}</div>`; }
   }
   function friendlyError(err) { const map={'auth/invalid-credential':'Неправильна електронна пошта або пароль.','auth/user-not-found':'Неправильна електронна пошта або пароль.','auth/too-many-requests':'Забагато спроб. Спробуйте пізніше.','auth/network-request-failed':'Помилка мережі. Перевірте підключення.'}; return map[err.code] || 'Сталася помилка. Спробуйте знову.'; }
-  function safeHttpsUrl(value) { try { const u = new URL(String(value || '')); return u.protocol === 'https:' ? u.href : ''; } catch (_) { return ''; } }
+  function safeHttpsUrl(value) { try { const u = new URL(String(value || '')); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; } }
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 })();

@@ -4,7 +4,7 @@ module.exports=async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if (req.method!=='GET') return res.status(405).json({error:'GET'});
   const apiKey=process.env.FIREBASE_WEB_API_KEY;
-  if (!apiKey && !process.env.APPS_SCRIPT_URL && !process.env.APPS_SCRIPT_SHARED_SECRET) {
+  if (!apiKey && !process.env.DPU_SHEET_ID && process.env.VERCEL_ENV!=="production") {
     return res.status(200).json({demo:true});
   }
   try {

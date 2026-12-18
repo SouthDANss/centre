@@ -19,6 +19,13 @@ module.exports = async function handler(req, res) {
     const user=(await verify.json()).users?.[0];
     if (!user?.localId || !user.email || user.disabled) return denied();
     if (user.emailVerified!==true) return send(403,'Підтвердьте електронну пошту.');
+    // Firebase performs the actual token verification above. Bind its result to this project and verified email.
+    let claims;
+    try { claims=JSON.parse(Buffer.from(match[1].split('.')[1],'base64url').toString('utf8')); }
+    catch { return denied(); }
+    if (claims?.aud!=='centre-20930' || claims.iss!=='https://securetoken.google.com/centre-20930' ||
+        claims.sub!==user.localId || claims.email_verified!==true ||
+        claims.email?.trim().toLowerCase()!==user.email.trim().toLowerCase()) return denied();
     const data = await google('myEnrollments',{email:user.email.trim().toLowerCase(),uid:user.localId});
     if (!Array.isArray(data.enrollments)) throw Error('data');
     return res.status(200).json({enrollments:data.enrollments});

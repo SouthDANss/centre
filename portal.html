@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102b55"><title>Кабінет слухача | ДПУ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/portal.css">
 </head>
 <body class="portal-page">
@@ -13,14 +14,24 @@
   <main class="portal-main"><div class="container portal-container">
     <div class="section-kicker">ДЕРЖАВНИЙ ПОДАТКОВИЙ УНІВЕРСИТЕТ</div>
     <h1>Кабінет <em>слухача</em></h1>
-    <p class="portal-lead">Керуйте реєстраціями, переглядайте рахунки та відстежуйте статус оплати.</p>
+    <p class="portal-lead">Переглядайте свої заявки, рахунки та статус оплати.</p>
+    <div class="auth-layout">
     <section class="portal-card" id="authCard">
       <div class="portal-tabs"><button class="portal-tab active" data-tab="login">Вхід</button><button class="portal-tab" data-tab="reset">Відновити пароль</button></div>
-      <form id="loginForm" class="portal-form"><label>Email<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" type="submit">Увійти до кабінету →</button></form>
-      <form id="resetForm" class="portal-form" hidden><label>Email<input type="email" id="resetEmail" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
+      <form id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" type="submit">Увійти до кабінету →</button></form>
+      <form id="resetForm" class="portal-form" hidden><label>Електронна пошта<input type="email" id="resetEmail" autocomplete="email" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
       <p class="portal-message" id="authMessage" role="status"></p>
-      <p class="portal-help">Ще не зареєстровані? <a href="/#catalog">Оберіть програму та заповніть реєстраційну Google Form</a>. Після опрацювання заявки на вашу пошту надійде лист для встановлення пароля.</p>
     </section>
+    <aside class="first-visit" id="firstVisit">
+      <h2>Перший вхід</h2>
+      <ol>
+        <li><a href="/#catalog">Оберіть програму</a> та заповніть Google Форму.</li>
+        <li>Відкрийте лист від Firebase й установіть пароль. Перевірте також папку «Спам».</li>
+        <li>Увійдіть з адресою, яку зазначили у формі. За потреби підтвердьте пошту.</li>
+      </ol>
+      <p>Вже маєте кабінет? Для наступних заявок використовуйте ту саму адресу й пароль.</p>
+    </aside>
+    </div>
     <section class="portal-card" id="verification" hidden>
       <h2>Підтвердьте електронну пошту</h2>
       <p>Щоб відкрити свої заявки, отримайте лист і перейдіть за посиланням у ньому. Потім поверніться сюди.</p>
@@ -30,7 +41,7 @@
     </section>
     <section id="dashboard" hidden>
       <div class="dashboard-heading"><div><div class="section-kicker">ОСОБИСТА ІНФОРМАЦІЯ</div><h2 id="welcomeName">Мої навчальні програми</h2></div><span class="account-email" id="accountEmail"></span></div>
-      <div id="enrollmentList" class="enrollment-list"><div class="portal-card">Завантаження даних…</div></div>
+      <div id="enrollmentList" class="enrollment-list" aria-live="polite"><div class="portal-card">Завантаження даних…</div></div>
       <p class="portal-note">Якщо ви здійснили оплату, але статус ще не оновився, зверніться до Центру. Статус змінюється після перевірки надходження коштів.</p>
     </section>
   </div></main>

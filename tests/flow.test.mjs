@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createHash,randomUUID,randomBytes} from 'node:crypto';
-import {checkLink,checkEnv,sdkConfig,deploymentId} from '../tools/setup.mjs';
+
 import portal from '../api/portal.js';
 import catalog from '../api/catalog.js';
 const secret=randomBytes(32).toString('hex');
@@ -92,44 +92,69 @@ test('Один запис на подію, пароль не потрапляє 
   const publicText=JSON.stringify(post({secret,action:'catalog'}));
   for (const x of ['@example.org','invoice',secret,'private-sheet']) assert.equal(publicText.includes(x),false);
 });
-test('Прив’язка Vercel і збереження наявних значень',()=>{
-  const good={id:'prj_X',link:{org:'SouthDANss',repo:'centre',type:'github'}};
-  assert.equal(checkLink(good),good.id);assert.throws(()=>checkLink({...good,link:{...good.link,org:'other'}}));
-  const env=[{key:'APPS_SCRIPT_URL',id:'Ea',target:['production']}];
-  assert.throws(()=>checkEnv(env,{saved:{}}));
-  assert.deepEqual(checkEnv(env,{saved:{APPS_SCRIPT_URL:'Ea'}}),['APPS_SCRIPT_URL']);
-  assert.deepEqual(sdkConfig({sdkConfig:sdk},sdk.projectId),sdk);
-  assert.throws(()=>sdkConfig(sdk,'another-project'));
-  const id='AKfy'+'0'.repeat(25);
-  assert.equal(deploymentId('- '+id+' @1 - DPU-abc','DPU-abc'),id);
-});
 async function request(fn,token='token'){
   const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;}};
   await fn({headers:{authorization:token?'Bearer '+token:''},method:'GET',query:{email:'other@example.org'}},res);
   return res;
 }
-test('Firebase перевіряє адресу до доступу, Vercel ігнорує email з URL, секрет не переходить за редиректом',async t=>{
-  const {activate,post,submit,state}=fakeGoogle();activate();submit('r','a@example.org');
-  state.sheets.Programs.rows[1].push('службова колонка');
+test('Маніфест залишає вебдодаток приватним',()=>{
+  const manifest=JSON.parse(readFileSync(new URL('../google-apps-script/appsscript.json',import.meta.url),'utf8'));
+  assert.equal(manifest.webapp.access,'MYSELF');
+  assert.ok(!manifest.oauthScopes.some(scope=>/auth\/(iam|service.management)/.test(scope)));
+});
+test('Сайт читає лише дозволені поля. Вхід, ізоляція заявок, рахунки та закриття набору',async t=>{
+  const {activate,run,submit,state}=fakeGoogle();
+  assert.equal(state.sheets.Site.rows[1][0],'');
+  activate();submit('r1','a@example.org');submit('r2','b@example.org');
+  const db=state.sheets;
+  db.Enrollments.rows[1][10]='Оплачено';
+  db.Enrollments.rows[1][13]='https://example.org/invoice-a';
+  db.Enrollments.rows[2][13]='https://example.org/invoice-b';
   const prev=global.fetch;t.after(()=>{global.fetch=prev;});
-  Object.assign(process.env,{FIREBASE_WEB_API_KEY:sdk.apiKey,APPS_SCRIPT_SHARED_SECRET:secret,APPS_SCRIPT_URL:'https://script.google.com/macros/s/TEST/exec'});
-  let calls=0,verified=false,payload;
+  const id='test-sheet-dpu-1234567890';
+  const token=claims=>'header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.signature';
+  const oidc=token({iss:'https://oidc.vercel.com/southdanss-projects',sub:'owner:southdanss-projects:project:centre:environment:production'});
+  Object.assign(process.env,{NODE_ENV:'test',FIREBASE_WEB_API_KEY:sdk.apiKey,DPU_SHEET_ID:id,TEST_OIDC:oidc});
+  delete process.env.VERCEL_ENV;delete process.env.VERCEL;
+  let calls=0,verified=false,uid='uid-A';
   global.fetch=async (url,options)=>{
-    if(String(url).includes('identitytoolkit'))return Response.json({users:[{localId:'uid-A',email:'a@example.org',emailVerified:verified}]});
-    if(String(url).startsWith('https://script.google.com/')){
-      calls++;payload=post(JSON.parse(options.body));
-      return new Response(null,{status:302,headers:{location:'https://script.googleusercontent.com/data'}});
+    const uri=new URL(url);
+    assert.equal(options.redirect,'error');
+    if(uri.hostname==='identitytoolkit.googleapis.com')return Response.json({users:[{localId:uid,email:'a@example.org',emailVerified:verified}]});
+    calls++;
+    if(uri.hostname==='sts.googleapis.com'){
+      assert.equal(JSON.parse(options.body).subjectToken,oidc);
+      return Response.json({access_token:'test-sts'});
     }
-    assert.equal(options.body,undefined);return Response.json(payload);
+    if(uri.hostname==='iamcredentials.googleapis.com'){
+      assert.equal(options.headers.Authorization,'Bearer test-sts');
+      assert.deepEqual(JSON.parse(options.body).scope,['https://www.googleapis.com/auth/spreadsheets.readonly']);
+      return Response.json({accessToken:'test-sheets'});
+    }
+    assert.equal(uri.hostname,'sheets.googleapis.com');
+    assert.equal(options.headers.Authorization,'Bearer test-sheets');
+    const ranges=uri.searchParams.getAll('ranges');
+    const sets={'Programs!A:K':db.Programs.rows,'Site!A1:B2':db.Site.rows,
+      'Enrollments!A:C':db.Enrollments.rows.map(r=>r.slice(0,3)),'Enrollments!H:N':db.Enrollments.rows.map(r=>r.slice(7,14))};
+    assert.deepEqual(ranges,ranges[0].startsWith('Programs')?['Programs!A:K','Site!A1:B2']:['Enrollments!A:C','Enrollments!H:N']);
+    return Response.json({spreadsheetId:id,valueRanges:ranges.map(k=>({values:sets[k]}))});
   };
+  const access=()=>request(portal,token({aud:'centre-20930',iss:'https://securetoken.google.com/centre-20930',sub:uid,email:'a@example.org',email_verified:true}));
   assert.equal((await request(portal,'')).code,401);
-  assert.equal((await request(portal)).code,403);assert.equal(calls,0);
-  verified=true;assert.equal((await request(portal)).body.enrollments.length,1);
-  const r=await request(catalog);assert.equal(r.code,200);assert.equal(r.body.firebase.projectId,sdk.projectId);
-  assert.equal(r.body.programs.length,1);assert.equal(JSON.stringify(r.body).includes(secret),false);
-  assert.equal(JSON.stringify(r.body).includes('службова колонка'),false);
-  global.fetch=async()=>new Response(null,{status:302,headers:{location:'https://example.org'}});
-  assert.equal((await request(catalog)).code,503);
+  assert.equal((await access()).code,403);assert.equal(calls,0);
+  verified=true;const mine=await access();
+  assert.equal(mine.code,200);assert.equal(mine.body.enrollments.length,1);
+  assert.equal(mine.body.enrollments[0].invoiceUrl,'https://example.org/invoice-a');
+  assert.equal(mine.body.enrollments[0].paymentStatus,'Оплачено');
+  uid='uid-B';assert.equal((await access()).body.enrollments.length,0);
+  const r=await request(catalog);assert.equal(r.code,200);assert.equal(r.body.firebase.projectId,'centre-20930');
+  assert.equal(r.body.programs.length,1);assert.equal(r.body.entry,'entry.123');
+  for (const value of [secret,'@example.org','invoice-a','test-sheets',id,oidc]) assert.ok(!JSON.stringify(r.body).includes(value));
+  db.Programs.rows[1][10]='hidden';run('syncPrograms()');
+  const closed=(await request(catalog)).body;
+  assert.equal(closed.googleFormUrl,'');assert.equal(closed.programs.length,0);
+  db.Programs.rows[0][1]='unexpected';assert.equal((await request(catalog)).code,503);
+  assert.equal((await request(portal,token({aud:'other'}))).code,401);
 });
 test('Клієнт підставляє вибрану програму в Google Form і вимикає реєстрацію для чернетки',async()=>{
   const nodes=new Map();

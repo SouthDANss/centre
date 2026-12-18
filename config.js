@@ -1,5 +1,5 @@
 // Дані з’являються автоматично після налаштування Production у Vercel.
-// Відповідь містить лише публічні поля. Секрет і URL сервера лишаються у Vercel.
+// Відповідь містить лише публічні поля. Ідентифікатор приватної таблиці лишається на сервері.
 window.DPU_CONFIG_READY = (async () => {
   try {
     const response=await fetch('/api/catalog',{headers:{Accept:'application/json'}});

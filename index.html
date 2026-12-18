@@ -35,7 +35,7 @@
         <a href="#catalog">Навчальні програми</a>
         <a href="#how">Як навчаємо</a>
         <a href="#contacts">Контакти</a>
-        <a href="/portal.html">Кабінет слухача</a>
+        <a href="/portal" class="nav-login">Кабінет слухача</a>
         <a class="nav-cta" href="#catalog">Обрати програму <span>↗</span></a>
       </nav>
     </div>
@@ -50,7 +50,7 @@
         <p class="hero-lead">Навчальні програми для фахівців у сфері публічних фінансів, оподаткування, митної справи та державного управління.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#catalog">Переглянути програми <span>→</span></a>
-          <a class="text-link" href="#about">Дізнатися про Центр <span>↗</span></a>
+          <a class="text-link" href="/portal">Кабінет слухача <span>↗</span></a>
         </div>
         <div class="hero-note"><span class="pulse"></span> Практичні знання для професійного зростання</div>
       </div>
@@ -90,12 +90,12 @@
           <div>
             <div class="section-kicker">ОБИРАЙТЕ СВІЙ НАПРЯМ</div>
             <h2>Навчальні <em>програми</em></h2>
-            <p class="section-subtitle">Актуальні можливості для професійного розвитку та підвищення кваліфікації.</p>
+            <p class="section-subtitle" id="catalogIntro">Оберіть напрям і формат навчання. У картці програми можна переглянути теми та подати заявку.</p>
           </div>
-          <div class="catalog-count"><strong id="visibleCount">—</strong><span>програм доступно</span></div>
+          <div class="catalog-count" id="catalogCount"><strong id="visibleCount">—</strong><span>у каталозі</span></div>
         </div>
 
-        <div class="catalog-tools">
+        <div class="catalog-tools" id="catalogTools">
           <label class="search-box">
             <span class="search-icon">⌕</span>
             <input id="searchInput" type="search" placeholder="Знайти навчальну програму..." aria-label="Пошук програм">
@@ -122,7 +122,7 @@
         <div class="program-grid" id="programGrid" aria-live="polite">
           <div class="loading-state"><span class="loader"></span> Завантажуємо навчальні програми…</div>
         </div>
-        <div class="catalog-footnote" id="dataNote">Каталог програм завантажується з підключеної таблиці Google Sheets.</div>
+        <div class="catalog-footnote" id="dataNote"></div>
       </div>
     </section>
 
@@ -132,8 +132,8 @@
         <h2>Як долучитися <em>до навчання</em></h2>
         <div class="steps-grid">
           <article class="step-card"><span class="step-number">01</span><div class="step-icon">⌕</div><h3>Оберіть програму</h3><p>Перегляньте каталог і знайдіть навчання, яке відповідає вашим професійним потребам.</p></article>
-          <article class="step-card"><span class="step-number">02</span><div class="step-icon">↗</div><h3>Ознайомтеся з умовами</h3><p>Перевірте тематику, тривалість, формат і цільову аудиторію програми.</p></article>
-          <article class="step-card"><span class="step-number">03</span><div class="step-icon">✓</div><h3>Зареєструйтеся</h3><p>Заповніть реєстраційну форму. Інформація надійде організаторам навчання.</p></article>
+          <article class="step-card"><span class="step-number">02</span><div class="step-icon">↗</div><h3>Заповніть Google Форму</h3><p>Вкажіть свою електронну пошту. Для першого входу ви отримаєте лист із посиланням для встановлення пароля.</p></article>
+          <article class="step-card"><span class="step-number">03</span><div class="step-icon">✓</div><h3>Перевірте заявку</h3><p>У <a href="/portal"><u>кабінеті слухача</u></a> ви побачите статус заявки. Для платного навчання там з’явиться рахунок після його підготовки Центром.</p></article>
         </div>
       </div>
     </section>
@@ -169,7 +169,7 @@
         <div id="modalAudienceWrap"><h3>Для кого</h3><p id="modalAudience"></p></div>
         <div id="modalResultsWrap"><h3>Результати навчання</h3><p id="modalResults"></p></div>
       </div>
-      <div class="modal-actions"><button class="button button-primary" id="modalRegister">Зареєструватися <span>→</span></button><span class="modal-hint">Реєстрація через Google Forms</span></div>
+      <div class="modal-actions"><button class="button button-primary" id="modalRegister">Зареєструватися <span>→</span></button><span class="modal-hint">Реєстрація через Google Форму</span></div>
     </section>
   </div>
 
@@ -180,7 +180,7 @@
       <h2 id="registrationTitle">Заявка на участь</h2>
       <p class="registration-intro" id="registrationProgramName"></p>
       <div class="form-frame-wrap" id="formFrameWrap">
-        <iframe id="googleFormFrame" title="Реєстраційна форма Google" src="about:blank" loading="lazy"></iframe>
+        <iframe id="googleFormFrame" title="Google Форма для реєстрації" src="about:blank" loading="lazy"></iframe>
       </div>
       <p class="form-fallback" id="formFallback">Форма тимчасово недоступна.</p>
       <a class="underlined-link external-form-link" id="externalFormLink" href="#" target="_blank" rel="noopener" hidden>Відкрити форму в новій вкладці ↗</a>

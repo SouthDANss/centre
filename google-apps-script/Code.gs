@@ -1,5 +1,5 @@
 // Скрипт для окремого приватного проєкту Apps Script. Власник запускає setupDpu.
-// Майстер підставляє лише публічні поля Firebase і відбиток випадкового ключа.
+// Параметри чинного проєкту зберігаються у його властивостях.
 const DPU_BOOT = null;
 const PROGRAMS = ['id','title','category','hours','format','audience','description','shortDescription','results','featured','status'];
 const COLUMNS = ['ApplicationID','CreatedAt','Email','FullName','Institution','Position','Phone','ProgramTitle','FirebaseUID','EnrollmentStatus','PaymentStatus','Amount','InvoiceNumber','InvoiceUrl','ResponseID','AccountState'];
@@ -84,7 +84,7 @@ function sheet_(ss,name,headers) {
     sheet.getRange(1,1,1,headers.length).setValues([headers]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#102b55');
     sheet.setFrozenRows(1);
     sheet.setColumnWidths(1,headers.length,155);
-    sheet.setColumnWidth(name==='Programs'?2:8,330);
+    sheet.setColumnWidth(name==='Programs'?2:name==='Site'?1:8,330);
   }
   check_(sheet,headers);
   return sheet;
@@ -124,6 +124,10 @@ function sync_(ss,form) {
     const found=sample.match(/[?&](entry\.\d+)=/);
     props_().setProperty('ENTRY',found?found[1]:'');
   } catch (_) { props_().setProperty('ENTRY',''); }
+  const site=sheet_(ss,'Site',['googleFormUrl','entry']);
+  const enabled=names.length && form.isPublished() && form.isAcceptingResponses();
+  site.getRange(2,1,1,2).setValues([[enabled?form.getPublishedUrl():'',props_().getProperty('ENTRY')||'']]);
+  SpreadsheetApp.flush();
 }
 function digest_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
