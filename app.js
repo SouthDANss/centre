@@ -34,10 +34,11 @@
 
   function render() {
     const filtered = state.programs.filter(p => {
-      const haystack = [p.title,p.category,p.description,p.audience].join(" ").toLocaleLowerCase("uk");
+      const normalize = value => String(value ?? "").toLocaleLowerCase("uk").replace(/[’ʼ`]/g, "'").normalize("NFC");
+      const haystack = normalize([p.title,p.category,p.description,p.audience,p.results,p.id].join(" "));
       return (state.category === "Усі програми" || p.category === state.category)
         && (!state.format || p.format === state.format)
-        && (!state.query || haystack.includes(state.query.toLocaleLowerCase("uk")));
+        && (!state.query || normalize(state.query).split(/\s+/).every(word => haystack.includes(word)));
     });
     $("#visibleCount").textContent = filtered.length;
     $("#statPrograms").textContent = state.programs.length;
@@ -131,7 +132,8 @@
     const nav = $("#mainNav"); const open = nav.classList.toggle("nav-open");
     $("#menuToggle").setAttribute("aria-expanded", String(open));
   });
-  $("#mainNav").querySelectorAll("a").forEach(a => a.addEventListener("click", () => $("#mainNav").classList.remove("nav-open")));
+  $("#mainNav").querySelectorAll("a").forEach(a => a.addEventListener("click", () => { $("#mainNav").classList.remove("nav-open"); $("#menuToggle").setAttribute("aria-expanded", "false"); }));
+  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector(".modal-backdrop.is-open")) { e.preventDefault(); $("#searchInput").focus(); } });
   $("#year").textContent = new Date().getFullYear();
   loadPrograms();
 })();
