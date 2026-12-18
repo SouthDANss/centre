@@ -2,12 +2,13 @@
   'use strict';
   const $=s=>document.querySelector(s), {escape:h,money,date,applyTheme,bill,external}=window.DPU_UI;
   const gate=$('#gate'), desk=$('#desk'), dialog=$('#editor'), login=$('#login'), msg=$('#loginMessage'), panel=$('#panel'), view=$('#view');
-  const labels={apps:'Заявки',people:'Слухачі',courses:'Програми',posts:'Оголошення',brand:'Оформлення',roles:'Адміністратори'};
+  const labels={apps:'Заявки',people:'Слухачі',courses:'Програми',posts:'Оголошення',page:'Редактор сайту',brand:'Оформлення',roles:'Адміністратори'};
   const paths={
     apps:'M6 4H4v17h16V4h-3M9 2h6v5H9zM8 12h8M8 16h5',
     people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4a4 4 0 0 1 0 7m2 4a5 5 0 0 1 4 5',
     courses:'M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 5v15',
     posts:'M3 9h5l12-6v17L8 15H3zM8 9v6M5 15l2 6h4l-2-6',
+    page:'M3 4h18v16H3zM3 9h18M9 9v11',
     brand:'M12 2a10 10 0 1 0 0 20c4 0-1-6 4-6 9 0 8-14-4-14zM7 10h1M10 6h1m4 1h1m1 4h1',
     roles:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6'
   };
@@ -106,10 +107,10 @@
     if(!u.emailVerified){notice('Підтвердьте адресу пошти для входу.');return;}
     return sync(null,true);
   }
-  async function request(body,force,seq){
+  async function request(body,force,seq,url="/api/admin"){
     const token=await limit(user.getIdToken(force),12000);
     if(!signedIn()||seq!==epoch)throw Error();
-    const response=await fetch('/api/admin',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    const response=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
       body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(33000)});
     const r=await response.json();
     if(!response.ok)throw Object.assign(Error(r.error),{status:response.status});
@@ -136,7 +137,10 @@
       notice(saved?'Зміни збережено. Оновіть дані, щоб побачити результат.':e.status?e.message:'Не вдалося отримати відповідь. Оновіть дані перед повторною спробою.',true);
     }finally{if(seq===epoch)track(false);}
   }
-  $('#reload').onclick=()=>sync();
+  const unsaved=()=>!!$('#studioRoot[data-dirty=yes]');
+  const canLeave=()=>!unsaved()||confirm('Залишити редактор без збереження змін?');
+  window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue='';}});
+  $('#reload').onclick=()=>{if(canLeave())sync();};
   dialog.oncancel=e=>{if(busy)e.preventDefault();};
   function resetFilters(){query=filter=pay=courseFilter='';page=0;}
   function render(){
@@ -146,6 +150,12 @@
     $('#menu').innerHTML=Object.keys(labels).filter(k=>owner||k!=='roles').map(k=>`<button data-section="${k}" ${section===k?'aria-current="page"':''}>${icon(k)}${labels[k]}</button>`).join('');
     $('#title').textContent=labels[section];
     $('#tools').innerHTML=section==='courses'?button('＋ Додати програму','course','','primary'):section==='posts'?button('＋ Створити оголошення','post','','primary'):'';
+    if(section==='page'){
+      view.innerHTML='<div id="studioRoot"></div>';
+      const seq=epoch;
+      return window.startPageEditor($('#studioRoot'),body=>request(body,false,seq,'/api/admin?view=page'),
+        ()=>seq===epoch&&signedIn(),err=>{if([401,403].includes(err.status)){wipe();notice(err.message,true);}});
+    }
     if(section==='brand')return settings();
     if(section==='roles')return access();
     const apps=section==='apps',courses=section==='courses';
@@ -349,7 +359,7 @@
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-close')){dialog.close();panel.replaceChildren();return;}
     const {section:key,act,id}=b.dataset;
-    if(key){section=key;resetFilters();notice('');render();return;}
+    if(key){if(!canLeave())return;section=key;resetFilters();notice('');render();return;}
     if(!act)return;
     const a=byId(data.applications,id),el=b.closest('.module');
     switch(act){

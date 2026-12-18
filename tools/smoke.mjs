@@ -1,0 +1,97 @@
+// Run the built UI with synthetic accounts and an offline Sheets adapter in preview builds.
+import {JSDOM,VirtualConsole} from 'jsdom';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {cleanPage} from '../lib/page.js';
+const file=path=>readFileSync(new URL('../public/'+path,import.meta.url),'utf8');
+const brand={primary:'#143960',accent:'#f4c456',logo:'',version:'7'};
+const app={id:'A1',name:'Учасник',course:'Курс',email:'learner@example.org',payment:'Очікує рахунку',version:'5',status:'На розгляді'};
+const snapshot={applications:[app],role:'owner',courses:[],admins:[],brand,email:'admin@example.org',posts:[]};
+const config={firebase:{apiKey:'mock'},theme:brand,programs:[],news:[]};
+const layout={version:'v1',published:null,draft:null};
+const writes=[],errors=[];
+const tick=()=>new Promise(r=>setTimeout(r,15));
+const consoleProxy=new VirtualConsole();
+consoleProxy.on('jsdomError',err=>errors.push(err.message));
+async function browser(path){
+  const dom=new JSDOM(file(path+'.html'),{url:'https://site.example.org/'+path,runScripts:'outside-only',virtualConsole:consoleProxy});
+  const w=dom.window;
+  w.TextEncoder=TextEncoder;w.structuredClone=structuredClone;w.confirm=()=>true;
+  w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  const u={uid:'mock',emailVerified:true,email:snapshot.email,getIdToken:async()=>'mock-token'};
+  const auth={currentUser:null,onAuthStateChanged(fn){this.fn=fn;fn(null);},
+    async signInWithEmailAndPassword(){auth.currentUser=u;auth.fn(u);return {user:u};},
+    async signOut(){auth.currentUser=null;auth.fn(null);}};
+  w.firebase={apps:[{}],auth:()=>auth};
+  w.fetch=async(url,o={})=>{
+    assert.ok(url.startsWith('/'));
+    if(url==='/')return new Response(file('index.html'));
+    if(url==='/api/catalog')return Response.json(config);
+    if(url==='/api/page')return Response.json({page:layout.published});
+    assert.equal(o.headers.Authorization,'Bearer mock-token');
+    if(url==='/api/portal')return Response.json({canAdmin:true,enrollments:[{programTitle:'Курс',invoice:app.invoice,invoiceNumber:'XX',amount:'500 грн'}]});
+    if(!o.body)return Response.json(url.includes('view=page')?layout:snapshot);
+    const body=JSON.parse(o.body);writes.push(body);
+    if(body.action==='page'){
+      const clean=cleanPage(body.page);
+      if(body.state==='publish'){layout.published=clean;layout.draft=null;}
+      else layout.draft=clean;
+      return Response.json({ok:true,version:'v2'});
+    }
+    if(body.action==='enrollment')app.status=body.status;
+    if(body.action==='invoice')Object.assign(app,{number:body.number,invoice:{payer:body.payer,details:body.details,date:'2026-12-18'},amount:body.amount});
+    return Response.json({ok:true});
+  };
+  const $=s=>{
+    const el=w.document.querySelector(s);
+    assert.ok(el,'Missing '+s+' on '+path+' · '+errors.join(' / '));
+    return el;
+  };
+  const click=async s=>{$(s).click();await tick();};
+  const fill=(s,v)=>{const el=$(s);el.value=v;el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+  for(const script of w.document.querySelectorAll('script[src^="/"]')){
+    await w.eval(file(script.getAttribute('src').split('?')[0].slice(1)));
+  }
+  await tick();return {dom,w,$,click,fill};
+}
+const {$,w,click,fill}=await browser('admin');
+assert.equal($('#desk').hidden,true);
+fill('#login [name=email]',snapshot.email);fill('#login [name=password]','mock-pass');await click('#enter');
+assert.equal($('#desk').hidden,false);
+assert.match($('#rows').textContent,/Учасник/);
+await click('[data-act=approve]');assert.equal(writes.at(-1).status,'Зараховано');
+await click('[data-act=show]');await click('[data-act=invoice]');
+fill('[name=amount]','500');fill('[name=number]','XX');fill('[name=details]','Реквізити');
+await click('#panel .bottom .primary');assert.equal(writes.at(-1).action,'invoice');
+await click('[data-section=people]');await click('[data-act=person]');await click('[data-act=contact]');
+fill('[name=org]','Установа');await click('#panel .bottom .primary');assert.equal(writes.at(-1).org,'Установа');
+await click('[data-section=courses]');await click('[data-act=course]');
+fill('[name=title]','Тестовий курс');fill('[name=price]','430');fill('[name=hours]','15 годин');
+await click('[data-act=module]');fill('[name=caption]','Лекція');fill('[name=url]','https://youtu.be/ABCDEFGHIJK');
+await click('#panel .bottom .primary');assert.equal(writes.at(-1).materials[0].access,'enrolled');
+await click('[data-section=posts]');await click('[data-act=post]');fill('[name=title]','Назва');fill('[name=body]','Опис');
+await click('#panel .bottom .primary');assert.equal(writes.at(-1).state,'draft');
+await click('[data-section=brand]');fill('[name=primary]','#bb867a');await click('#settings .primary');assert.equal(writes.at(-1).primary,'#bb867a');
+await click('[data-section=roles]');fill('#grant [name=email]','editor@example.org');await click('#grant button');assert.equal(writes.at(-1).action,'role');
+await click('[data-section=page]');await click('[data-part=hero]');fill('[data-key=headline]','Нове гасло');
+await click('[data-edit=addBlock]');fill('[data-key=title]','Розклад занять');fill('[data-key=text]','<b>Текст</b>');await click('[data-edit=pin]');
+await click('[data-edit=saveDraft]');
+assert.equal(layout.draft?.fields?.headline,'Нове гасло',$('#editStatus').textContent);
+assert.equal(layout.published,null);
+await click('#reload');await click('[data-part=hero]');
+assert.equal($('[data-key=headline]').value,'Нове гасло');
+await click('[data-edit=publish]');assert.equal(layout.published?.menu.at(-1).label,'Розклад занять',$('#editStatus').textContent);
+await click('.rail [data-logout]');assert.equal($('#desk').hidden,true);w.close();
+const home=await browser('index');
+assert.match(home.$('h1').textContent,/Нове гасло/);
+assert.equal(home.$('.story p').textContent,'<b>Текст</b>');assert.equal(home.$('.story p').children.length,0);
+assert.match(home.$('#mainNav').textContent,/Розклад занять/);
+home.w.close();
+const portal=await browser('portal');
+portal.fill('#email',snapshot.email);portal.fill('#password','mock-pass');await portal.click('#signInButton');
+assert.equal(portal.$('#adminLink').hidden,false);
+assert.match(portal.$('.bill').textContent,/Реквізити/);portal.w.close();
+assert.deepEqual(errors,[]);
+console.log('Admin, learner and public pages passed DOM interaction tests.');

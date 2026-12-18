@@ -15,7 +15,9 @@
   const $ = (selector) => document.querySelector(selector);
   const grid = $("#programGrid");
   const safe = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const label=(key,fallback)=>window.DPU_COPY?.[key]||fallback;
   async function loadPrograms() {
+    if(window.DPU_PAGE_READY)await window.DPU_PAGE_READY;
     config = await window.DPU_CONFIG_READY;
     if (!config || config.unavailable) {
       grid.innerHTML='<div class="empty-state">Каталог тимчасово недоступний. Спробуйте оновити сторінку.</div>';
@@ -26,9 +28,9 @@
     $("#dataNote").textContent = config.demo ? "Демонстраційний каталог. Реєстрація закрита." :
       (!config.googleFormUrl ? "Реєстрація поки закрита." : "");
     const cats = ['Усі програми', ...new Set(state.programs.map(p=>p.category).filter(Boolean))];
-    $("#categoryFilters").innerHTML=cats.map((c,i)=>`<button class="category-chip ${i?'':'active'}" data-category="${safe(c)}">${safe(c)}</button>`).join('');
+    $("#categoryFilters").innerHTML=cats.map((c,i)=>`<button class="category-chip ${i?'':'active'}" data-category="${safe(c)}">${safe(i?c:label('allPrograms',c))}</button>`).join('');
     const formats=[...new Set(state.programs.map(p=>p.format).filter(Boolean))];
-    $("#formatFilter").innerHTML='<option value="">Усі формати</option>'+formats.map(f=>`<option>${safe(f)}</option>`).join('');
+    $("#formatFilter").innerHTML='<option value="">'+safe(label("allFormats","Усі формати"))+'</option>'+formats.map(f=>`<option>${safe(f)}</option>`).join('');
     render();
   }
 
@@ -50,7 +52,7 @@
       for(const id of ["#catalogTools","#catalogCount","#catalogIntro","#categoryFilters","#dataNote"]) {
         const element=$(id); if(element) element.hidden=true;
       }
-      grid.innerHTML='<div class="intake-closed"><div><h3>Набір наразі закрито</h3><p>Тут з’являться програми, коли Центр відкриє реєстрацію. Якщо ви вже подали заявку, перевірте її у своєму кабінеті.</p></div><a class="button button-primary" href="/portal">Кабінет слухача <span>→</span></a></div>';
+      grid.innerHTML='<div class="intake-closed"><div><h3>'+safe(label("emptyName","Набір наразі закрито"))+'</h3><p>'+safe(label("emptyText","Тут з’являться програми, коли Центр відкриє реєстрацію. Якщо ви вже подали заявку, перевірте її у своєму кабінеті."))+'</p></div><a class="button button-primary" href="/portal">'+safe(label("emptyCta","Кабінет слухача"))+' <span>→</span></a></div>';
       return;
     }
     if (!filtered.length) {
@@ -60,11 +62,11 @@
     }
     grid.innerHTML = filtered.map((p, index) => `
       <article class="program-card" style="--card-index:${index}">
-        <div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">РЕКОМЕНДОВАНО</span>' : ""}</div>
+        <div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">'+safe(label("recommended","РЕКОМЕНДОВАНО"))+'</span>' : ""}</div>
         <h3>${safe(p.title)}</h3>
         <p class="card-description">${safe(p.shortDescription || p.description || "Детальна інформація про програму доступна на сторінці навчання.")}</p>
         <div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>
-        <div class="card-bottom"><button class="card-link" data-open="${safe(p.id)}">Детальніше <span>↗</span></button><span class="card-index">${String(index+1).padStart(2,"0")}</span></div>
+        <div class="card-bottom"><button class="card-link" data-open="${safe(p.id)}">${safe(label('cardMore','Детальніше'))} <span>↗</span></button><span class="card-index">${String(index+1).padStart(2,"0")}</span></div>
       </article>`).join("");
     grid.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => openProgram(button.dataset.open)));
   }
@@ -83,7 +85,7 @@
     $("#modalResultsWrap").hidden = !p.results;
     if($("#publicMaterials"))$("#publicMaterials").innerHTML=window.DPU_UI?.resources(p.materials)||"";
     $("#modalRegister").disabled = !config.googleFormUrl;
-    $("#modalRegister").textContent = config.googleFormUrl ? "Зареєструватися →" : "Реєстрація закрита";
+    $("#modalRegister").textContent = config.googleFormUrl ? label("register","Зареєструватися →") : label("closed","Реєстрація закрита");
     showModal("programModal");
   }
 
@@ -141,7 +143,7 @@
     const nav = $("#mainNav"); const open = nav.classList.toggle("nav-open");
     $("#menuToggle").setAttribute("aria-expanded", String(open));
   });
-  $("#mainNav").querySelectorAll("a").forEach(a => a.addEventListener("click", () => { $("#mainNav").classList.remove("nav-open"); $("#menuToggle").setAttribute("aria-expanded", "false"); }));
+  $("#mainNav").addEventListener("click", () => { $("#mainNav").classList.remove("nav-open"); $("#menuToggle").setAttribute("aria-expanded", "false"); });
   document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector(".modal-backdrop.is-open")) { e.preventDefault(); $("#searchInput").focus(); } });
   $("#year").textContent = new Date().getFullYear();
   loadPrograms();

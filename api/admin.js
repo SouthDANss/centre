@@ -1,3 +1,4 @@
+const {editor,savePage}=require('../lib/page');
 const {randomUUID}=require('node:crypto');
 const {verifyUser,ApiError,fail}=require('../lib/identity');
 const {read,batch,append,permissions}=require('../lib/google');
@@ -125,10 +126,12 @@ module.exports=async function admin(req,res){
     const entries=await permissions();
     const role=roleFor(user.email,entries);
     if(!role)return send(403,'Для цієї адреси доступ до керування не надано.');
+    if(req.method==='GET'&&req.query?.view==='page')return res.status(200).json(await editor());
     if(req.method==='GET')return res.status(200).json(await snapshot(user,role,entries));
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,'Потрібен JSON.');
     const body=req.body;
-    if(!body||typeof body!=='object'||Buffer.byteLength(JSON.stringify(body))>200000)return send(400,'Перевірте розмір та формат даних.');
+    if(!body||typeof body!=='object'||Buffer.byteLength(JSON.stringify(body))>(body.action==='page'?1500000:200000))return send(400,'Перевірте розмір та формат даних.');
+    if(body.action==='page')return res.status(200).json(await savePage(body));
     await mutate(user,role,entries,body);
     return res.status(200).json({ok:true});
   }catch(error){

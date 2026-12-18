@@ -101,7 +101,7 @@
     }
     if (!user) { authCard.hidden = false; dashboard.hidden = true; $('#logoutBtn').hidden = true; return; }
     authCard.hidden = true; dashboard.hidden = false; $('#logoutBtn').hidden = false;
-    $('#accountEmail').textContent = user.email || ''; $('#welcomeName').textContent = 'Мої навчальні програми';
+    $('#accountEmail').textContent = user.email || ''; $('#welcomeName').textContent = window.DPU_COPY?.portalCourses || 'Мої навчальні програми';
     return loadEnrollments(user);
   }
   async function loadEnrollments(user) {
