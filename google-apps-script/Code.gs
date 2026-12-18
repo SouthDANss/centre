@@ -116,7 +116,7 @@ function onProgramEdit(e) {
 function sync_(ss,form) {
   const list=form.getItems(FormApp.ItemType.LIST).find(i=>i.getTitle()===PROGRAM_FIELD);
   if (!list) throw Error('У формі немає списку «Навчальна програма»');
-  const item=list.asListItem(), names=programs_(ss).map(r=>r.title);
+  const item=list.asListItem(), active=programs_(ss), names=active.map(r=>r.title);
   item.setChoiceValues(names.length ? names : [NO_COURSES]);
   if (form.isPublished()) form.setAcceptingResponses(Boolean(names.length));
   try {
@@ -126,7 +126,7 @@ function sync_(ss,form) {
   } catch (_) { props_().setProperty('ENTRY',''); }
   const site=sheet_(ss,'Site',['googleFormUrl','entry']);
   const enabled=names.length && form.isPublished() && form.isAcceptingResponses();
-  site.getRange(2,1,1,2).setValues([[enabled?form.getPublishedUrl():'',props_().getProperty('ENTRY')||'']]);
+  site.getRange(2,1,1,3).setValues([[enabled?form.getPublishedUrl():'',props_().getProperty('ENTRY')||'',JSON.stringify(active.map(r=>[r.id,r.title]))]]);
   SpreadsheetApp.flush();
 }
 function digest_(s) {
@@ -185,8 +185,10 @@ function onRegistrationFormSubmit(e) {
     if (!program) throw Error('Програму знято з набору. Перевірте відповідь у формі.');
     const appId='DPU-'+Utilities.getUuid().slice(0,12).toUpperCase();
     const prior=rows.find(r=>r.Email.toLowerCase()===email && r.FirebaseUID);
+    const price=String(ss.getSheetByName('Programs').getRange(2,1,ss.getSheetByName('Programs').getLastRow()-1,12).getDisplayValues().find(v=>String(v[0]).trim()===program.id)?.[11]||'').trim().replace(',','.');
+    const known=/^\d{1,8}(?:\.\d{1,2})?$/.test(price);
     sheet.appendRow([appId,response.getTimestamp(),email,cell_(a['ПІБ']),cell_(a['Установа']),cell_(a['Посада']),
-      cell_(a['Телефон']),cell_(program.title),prior?prior.FirebaseUID:'','На розгляді','Очікує рахунку','','','',id,'Створення']);
+      cell_(a['Телефон']),cell_(program.title),prior?prior.FirebaseUID:'','На розгляді',known&&Number(price)===0?'Безоплатно':'Очікує рахунку',known?price+' грн':'','','',id,'Створення',cell_(program.id),'']);
     SpreadsheetApp.flush();
     const line=sheet.getLastRow();
     const status=sheet.getRange(line,16);
@@ -212,4 +214,48 @@ function firebase_(action,payload) {
   const value=JSON.parse(resp.getContentText());
   if(resp.getResponseCode()!==200 && !value.error) throw Error('firebase');
   return value;
+}
+
+/** Запустити один раз у чинному приватному проєкті. Повторний запуск безпечний. */
+function installAdmin() {
+  locked_(()=>{
+    const ss=book_();
+    const extend=(name,base,keys)=>{
+      const tab=ss.getSheetByName(name);
+      check_(tab,base);
+      const area=tab.getRange(1,base.length+1,Math.max(tab.getLastRow(),1),keys.length);
+      const row=area.getDisplayValues()[0];
+      if(row.join('|')===keys.join('|')) return;
+      if(!area.isBlank()) throw Error('Перевірте додаткові стовпці '+name);
+      tab.getRange(1,base.length+1,1,keys.length).setValues([keys]).setBackground('#102b55').setFontColor('#ffffff').setFontWeight('bold');
+    };
+    extend('Programs',PROGRAMS,['price','materials']);
+    extend('Enrollments',COLUMNS,['ProgramID','InvoiceDetails']);
+    extend('Site',['googleFormUrl','entry'],['SyncedPrograms']);
+    sheet_(ss,'Brand',['Primary','Accent','Logo','InvoiceTemplate']);
+    sheet_(ss,'Posts',['ID','Title','Body','Link','State','Created','Updated']);
+    sheet_(ss,'Access',['Email','State','ChangedBy','ChangedAt']);
+    const programRows=rows_(ss.getSheetByName('Programs'),PROGRAMS);
+    const enroll=ss.getSheetByName('Enrollments');
+    const existing=rows_(enroll,COLUMNS.concat(['ProgramID','InvoiceDetails']));
+    existing.forEach((r,i)=>{
+      if (!r.ApplicationID || r.ProgramID) return;
+      const matching=programRows.filter(c=>c.title===r.ProgramTitle && c.id);
+      if(matching.length===1) enroll.getRange(i+2,17).setValue(cell_(matching[0].id));
+    });
+    SpreadsheetApp.flush();
+    sync_(ss,form_());
+    if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncAdminChanges')){
+      ScriptApp.newTrigger('syncAdminChanges').timeBased().everyMinutes(1).create();
+    }
+    console.log('Admin sheets ready. Sync timer installed.');
+  });
+}
+// Зміни через Sheets API не створюють подію onEdit.
+function syncAdminChanges(){
+  locked_(()=>{
+    const ss=book_(), site=ss.getSheetByName('Site');
+    const signature=JSON.stringify(programs_(ss).map(r=>[r.id,r.title]));
+    if(site.getRange(2,3).getDisplayValue()!==signature) sync_(ss,form_());
+  });
 }
