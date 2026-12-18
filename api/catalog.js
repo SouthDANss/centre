@@ -1,5 +1,5 @@
 const {google} = require('../lib/google');
-const fields=['title','id','category','format','hours','audience','description','shortDescription','results','featured','price'];
+const fields=['title','id','category','format','hours','audience','description','shortDescription','results','featured','price','cover'];
 module.exports=async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if (req.method!=='GET') return res.status(405).json({error:'GET'});

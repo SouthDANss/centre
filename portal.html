@@ -19,7 +19,7 @@
     <div class="auth-layout">
     <section class="portal-card" id="authCard">
       <div class="portal-tabs"><button class="portal-tab active" data-tab="login">Вхід</button><button class="portal-tab" data-tab="reset">Відновити пароль</button></div>
-      <form id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" id="signInButton" type="submit">Увійти до кабінету →</button></form>
+      <form method="post" id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" id="signInButton" type="submit">Увійти до кабінету →</button></form>
       <form id="resetForm" class="portal-form" hidden><label>Електронна пошта<input type="email" id="resetEmail" autocomplete="email" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
       <p class="portal-message" id="authMessage" role="status"></p>
     </section>

@@ -72,12 +72,15 @@
       if(favicon){favicon.href=t.logo||'/assets/favicon.svg';favicon.removeAttribute('type');}
     }
   }
+  function cover(src,alt=''){
+    return /^data:image\/(webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(src)?`<img class="cover" loading="lazy" alt="${escape(alt)}" src="${escape(src)}">`:'';
+  }
   function news(rows){
     const box=document.querySelector('#news');
     if(!box||!rows?.length)return;
     box.hidden=false;
-    box.querySelector('.feed').innerHTML=rows.map(n=>`<article><time>${escape(date(n.created))}</time><div><h3>${escape(n.title)}</h3><p class="preserve">${escape(n.body)}</p>${external(n.link,'Докладніше')}</div></article>`).join('');
+    box.querySelector('.feed').innerHTML=rows.map(n=>`<article><time>${escape(date(n.created))}</time><div>${cover(n.cover,n.title)}<h3>${escape(n.title)}</h3><p class="preserve">${escape(n.body)}</p>${external(n.link,'Докладніше')}</div></article>`).join('');
   }
-  window.DPU_UI={resources,escape,money,date,applyTheme,bill,external,news};
+  window.DPU_UI={cover,resources,escape,money,date,applyTheme,bill,external,news};
   window.DPU_CONFIG_READY?.then(cfg=>{if(cfg?.theme)applyTheme(cfg.theme);news(cfg?.news);});
 })();

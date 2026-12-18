@@ -267,10 +267,28 @@
     el.querySelector('small').textContent=kind==='test'?'Повне посилання для респондентів із /viewform відкриється в кабінеті. Скорочене forms.gle відкриється окремо.':
       kind==='video'?'Додайте YouTube, Vimeo, Google Диск або пряме посилання MP4 / WebM. Перевірте доступ до перегляду.':'Документ, презентація чи інший ресурс за посиланням HTTPS.';
   }
-  panel.onchange=e=>{if(e.target.name==='kind')toggleModule(e.target.closest('.module'));};
+  function coverInput(c){
+    return `<div class="sub"><label>Обкладинка · PNG, JPEG або WebP<input id="coverFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <input type="hidden" name="cover" value="${h(c?.cover)}"><div class="line"><div id="coverImage">${window.DPU_UI.cover(c?.cover)}</div>${button('Прибрати фото','clearCover')}</div></div>`;
+  }
+  function replaceCover(src){
+    panel.querySelector('[name=cover]').value=src;
+    $('#coverImage').innerHTML=window.DPU_UI.cover(src);
+  }
+  panel.onchange=async e=>{
+    if(e.target.name==='kind')toggleModule(e.target.closest('.module'));
+    if(e.target.id!=='coverFile'||!e.target.files[0])return;
+    const input=e.target;
+    panel.inert=true;
+    try{
+      const next=await toLogo(input.files[0],true);
+      if(input.isConnected){replaceCover(next);notice('');}
+    }catch{notice('Перевірте файл. Для обкладинки доступні PNG, JPEG та WebP до 8 МБ.',true);}
+    finally{panel.inert=false;}
+  };
   function course(c){
     const v=c||{};
-    modal(c?'Редагувати програму':'Нова програма',`${field('title','Назва програми',v.title,220,'required')}
+    modal(c?'Редагувати програму':'Нова програма',`${coverInput(c)}${field('title','Назва програми',v.title,220,'required')}
       <div class="pair">${field('price','Вартість, грн',v.price?.replace(',','.'),12,'type="number" step="0.01" min="0" placeholder="0 — безоплатно"')}${field('hours','Тривалість',v.hours,100,'placeholder="30 годин · 1 кредит ЄКТС"')}</div>
       <div class="pair">${field('category','Категорія',v.category,100)}${field('format','Формат навчання',v.format,100,'list="formats"')}</div>
       <datalist id="formats"><option>Дистанційна</option><option>Очна</option><option>Змішана</option></datalist>
@@ -294,7 +312,7 @@
     panel.querySelectorAll('.module').forEach(toggleModule);
   }
   function post(p){
-    modal(p?'Редагувати оголошення':'Нове оголошення',field('title','Заголовок',p?.title,170,'required')+
+    modal(p?'Редагувати оголошення':'Нове оголошення',coverInput(p)+field('title','Заголовок',p?.title,170,'required')+
       area('body','Текст оголошення',p?.body,6000,true,8)+field('link','Посилання «Докладніше» за потреби',p?.link,2000,'type="url" placeholder="https://"')+
       select('state','Видимість',[['draft','Чернетка'],['published','На головній сторінці']],p?.state)+save('Зберегти оголошення'),
       v=>{if(v.state==='draft'||confirm('Опублікувати це оголошення для всіх відвідувачів?'))sync({...v,action:'post',...ref(p)});});
@@ -309,16 +327,16 @@
       if(confirm('Надати права адміністратора '+email+' разом із доступом до даних усіх слухачів?'))sync({action:'role',email,state:'active'});
     };
   }
-  async function toLogo(file){
+  async function toLogo(file,cover=false){
     if(file.size>8000000||!['image/png','image/webp','image/jpeg'].includes(file.type))throw Error('Оберіть PNG, WebP або JPEG до 8 МБ.');
     const img=await createImageBitmap(file);
     try{
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-      for(let width of [420,320,256,180,120]){
-        const scale=Math.min(1,width/img.width,230/img.height);
+      for(let width of (cover?[940,780,640,490,360,270,190]:[420,320,256,180,120])){
+        const scale=Math.min(1,width/img.width,(cover?630:230)/img.height);
         canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        const src=canvas.toDataURL('image/webp',.9);
+        const src=canvas.toDataURL('image/webp',cover ? .77 : .9);
         if(src.length<=46000)return src;
       }
       throw Error('Завантажте менше зображення.');
@@ -382,6 +400,7 @@
       case 'up':if(el.previousElementSibling)el.previousElementSibling.before(el);break;
       case 'down':if(el.nextElementSibling)el.nextElementSibling.after(el);break;
       case 'remove':el.remove();break;
+      case 'clearCover':replaceCover('');$('#coverFile').value='';break;
       case 'resetLogo':logo='';$('#logo').value='';preview();break;
       case 'resetColours':$('#settings').elements.primary.value='#102b55';$('#settings').elements.accent.value='#d5ad58';preview();break;
       case 'revoke':if(confirm('Забрати права адміністратора в '+id+'?'))sync({action:'role',email:id,state:'revoked'});break;

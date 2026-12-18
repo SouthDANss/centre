@@ -2,9 +2,9 @@ const {editor,savePage}=require('../lib/page');
 const {randomUUID}=require('node:crypto');
 const {verifyUser,ApiError,fail}=require('../lib/identity');
 const {read,batch,append,permissions}=require('../lib/google');
-const {headers,table,hash,text,choice,mail,link,price,packMaterials,materials,logo,colour,theme,roleFor,invoiceInfo}=require('../lib/model');
+const {illustrated,headers,table,hash,text,choice,mail,link,price,packMaterials,materials,logo,colour,theme,roleFor,invoiceInfo}=require('../lib/model');
 
-const courseRange='Programs!A:M', applicantRange='Enrollments!A:R', postRange='Posts!A:G';
+const courseRange='Programs!A:N', applicantRange='Enrollments!A:R', postRange='Posts!A:H';
 const now=()=>new Date().toISOString();
 const flag=value=>String(value).toLowerCase()==='true';
 const conflict=()=>fail(409,'Запис змінився. Оновіть дані й повторіть дію.');
@@ -13,9 +13,14 @@ function select(rows,key,id,version){
   if(matches.length!==1||hash(matches[0])!==version)conflict();
   return matches[0];
 }
+async function ensureCover(rows,keyCount,range){
+  if(rows[0]?.[keyCount]==='Cover')return;
+  if(rows.some(r=>r[keyCount]))fail(409,'Додатковий стовпець уже зайнятий. Звірте структуру таблиці.');
+  await batch([[range,['Cover']]]);
+}
 function toCourse(r){
   return {...Object.fromEntries(headers.programs.map(k=>[k,r[k]])),featured:flag(r.featured),
-    materials:materials(r.materials,true),version:hash(r)};
+    cover:r.cover,materials:materials(r.materials,true),version:hash(r)};
 }
 function toStudent(r){
   return {id:r.ApplicationID,created:r.CreatedAt,email:r.Email,name:r.FullName,org:r.Institution,position:r.Position,phone:r.Phone,
@@ -35,14 +40,14 @@ function admins(entries){
 }
 async function snapshot(user,role,entries){
   const [en,co,po,branding,site]=await read([applicantRange,courseRange,postRange,'Brand!A1:D2','Site!A1:C2']);
-  const courses=table(co,headers.programs).filter(r=>r.id).map(toCourse);
+  const courses=illustrated(co,headers.programs).filter(r=>r.id).map(toCourse);
   const current=table(site,headers.site)[0];
   const [prefs]=table(branding,headers.brand);
   const active=courses.filter(p=>p.status.toLowerCase()==='active');
   const synced=current?.SyncedPrograms===JSON.stringify(active.map(c=>[c.id,c.title]));
   return {role,email:user.email,courses,
     applications:table(en,headers.enrollments).filter(r=>r.ApplicationID).map(toStudent).reverse(),
-    posts:table(po,headers.posts).filter(r=>r.ID).map(r=>({id:r.ID,title:r.Title,body:r.Body,link:r.Link,state:r.State,created:r.Created,version:hash(r)})).reverse(),
+    posts:illustrated(po,headers.posts).filter(r=>r.ID).map(r=>({id:r.ID,title:r.Title,body:r.Body,cover:r.cover,link:r.Link,state:r.State,created:r.Created,version:hash(r)})).reverse(),
     brand:{...theme(prefs),invoiceTemplate:prefs?.InvoiceTemplate||'',version:hash(prefs||{})},
     admins:role==='owner'?admins(entries):[],synced,accepting:!!current?.googleFormUrl&&synced&&active.length>0};
 }
@@ -59,24 +64,26 @@ async function mutate(user,role,entries,b){
   }
   if(b.action==='course'){
     const [co]=await read([courseRange]);
-    const all=table(co,headers.programs);
+    const all=illustrated(co,headers.programs);
     const old=key?select(all,'id',key,version):null;
     const title=text(b.title,220,true),id=old?.id||randomUUID();
     if(title==='Набір поки закрито'||all.some(c=>c.id!==id&&c.title.toLowerCase()===title.toLowerCase()))fail(400,'Обирайте унікальні назви програм.');
     if(/^[=+@-]/.test(title))fail(400,'Назва програми має починатися з літери або цифри.');
     const values=[id,title,text(b.category,100),text(b.hours,100),text(b.format,100),text(b.audience,1600),
       text(b.description,9500),text(b.shortDescription,420),text(b.results,4000),b.featured===true?'TRUE':'FALSE',
-      choice(b.status,['active','hidden']),price(b.price),packMaterials(b.materials||[])];
-    if(old)await batch([['Programs!A'+old._row+':M'+old._row,values]]);
+      choice(b.status,['active','hidden']),price(b.price),packMaterials(b.materials||[]),logo(b.cover??old?.cover)];
+    await ensureCover(co,headers.programs.length,'Programs!N1');
+    if(old)await batch([['Programs!A'+old._row+':N'+old._row,values]]);
     else await append(courseRange,values);
     return;
   }
   if(b.action==='post'){
     const [po]=await read([postRange]);
-    const old=key?select(table(po,headers.posts),'ID',key,version):null;
+    const old=key?select(illustrated(po,headers.posts),'ID',key,version):null;
     const values=[old?.ID||randomUUID(),text(b.title,170,true),text(b.body,6000,true),link(b.link),
-      choice(b.state,['published','draft']),old?.Created||now(),now()];
-    if(old)await batch([['Posts!A'+old._row+':G'+old._row,values]]);
+      choice(b.state,['published','draft']),old?.Created||now(),now(),logo(b.cover??old?.cover)];
+    await ensureCover(po,headers.posts.length,'Posts!H1');
+    if(old)await batch([['Posts!A'+old._row+':H'+old._row,values]]);
     else await append(postRange,values);
     return;
   }
@@ -102,7 +109,7 @@ async function mutate(user,role,entries,b){
     await batch([['Enrollments!J'+n,[status]]]);
   }else if(b.action==='payment'){
     const payment=choice(b.payment,['Оплачено','Очікує оплати','Безоплатно','Очікує рахунку']);
-    if(payment==='Оплачено'&&(!current.Amount||current.PaymentStatus==='Безоплатно'))fail(400,'Спочатку виставте рахунок із сумою.');
+    if(payment==='Оплачено'&&(!current.Amount||!(current.InvoiceNumber||current.InvoiceUrl||current.InvoiceDetails)||current.PaymentStatus==='Безоплатно'))fail(400,'Спочатку виставте рахунок із сумою.');
     if(payment==='Безоплатно'&&(current.InvoiceNumber||current.InvoiceUrl||current.InvoiceDetails))fail(400,'Для цієї заявки вже виставлено рахунок.');
     const changes=[['Enrollments!K'+n,[payment]]];
     if(payment==='Безоплатно')changes.push(['Enrollments!L'+n,['0 грн']]);

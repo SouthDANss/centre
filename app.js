@@ -62,7 +62,7 @@
     }
     grid.innerHTML = filtered.map((p, index) => `
       <article class="program-card" style="--card-index:${index}">
-        <div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">'+safe(label("recommended","РЕКОМЕНДОВАНО"))+'</span>' : ""}</div>
+        ${window.DPU_UI?.cover(p.cover,p.title)||""}<div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">'+safe(label("recommended","РЕКОМЕНДОВАНО"))+'</span>' : ""}</div>
         <h3>${safe(p.title)}</h3>
         <p class="card-description">${safe(p.shortDescription || p.description || "Детальна інформація про програму доступна на сторінці навчання.")}</p>
         <div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>
@@ -78,6 +78,7 @@
     $("#modalCategory").textContent = p.category || "НАВЧАЛЬНА ПРОГРАМА";
     $("#modalTitle").textContent = p.title || "Навчальна програма";
     $("#modalMeta").innerHTML = `<span>◷ ${safe(p.hours || "Уточнюється")}</span><span>▤ ${safe(p.format || "Уточнюється")}</span>${cost(p)}`;
+    if($("#coursePhoto"))$("#coursePhoto").innerHTML=window.DPU_UI?.cover(p.cover,p.title)||"";
     $("#modalDescription").textContent = p.description || "Опис програми буде додано.";
     $("#modalAudience").textContent = p.audience || "Інформація уточнюється.";
     $("#modalResults").textContent = p.results || "Інформація уточнюється.";
