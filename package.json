@@ -11,7 +11,10 @@
     "node": "24.x"
   },
   "dependencies": {
-    "@vercel/oidc": "4.0.9"
+    "@pdf-lib/fontkit": "1.1.1",
+    "@vercel/oidc": "4.0.9",
+    "dejavu-fonts-ttf": "2.37.3",
+    "pdf-lib": "1.17.1"
   },
   "devDependencies": {
     "jsdom": "26.1.0"

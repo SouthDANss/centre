@@ -116,6 +116,7 @@ async function mutate(user,role,entries,b){
     await batch(changes);
   }else{
     if(/^(Оплачено|Сплачено)$/i.test(current.PaymentStatus))fail(409,'Спочатку скасуйте позначку про оплату цього рахунку.');
+    if(/^CPR-[0-9]{4}-[A-F0-9]{12}$/.test(current.InvoiceNumber))fail(409,"Рахунок за підписаною заявою не можна замінити.");
     const amount=price(b.amount,true)+' грн', number=text(b.number,100,true), url=link(b.url);
     const details=text(b.details,3500);
     if(!url&&!details)fail(400,'Додайте реквізити для друку або посилання на готовий рахунок.');

@@ -21,5 +21,13 @@
     }
   ],
   "buildCommand": "npm run build",
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "functions": {
+    "api/contracts.js": {
+      "includeFiles": "{offers/**,node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf}"
+    },
+    "api/offers.js": {
+      "includeFiles": "offers/**"
+    }
+  }
 }

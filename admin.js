@@ -2,8 +2,9 @@
   'use strict';
   const $=s=>document.querySelector(s), {escape:h,money,date,applyTheme,bill,external}=window.DPU_UI;
   const gate=$('#gate'), desk=$('#desk'), dialog=$('#editor'), login=$('#login'), msg=$('#loginMessage'), panel=$('#panel'), view=$('#view');
-  const labels={apps:'Заявки',people:'Слухачі',courses:'Програми',posts:'Оголошення',page:'Редактор сайту',brand:'Оформлення',roles:'Адміністратори'};
+  const labels={apps:'Заявки',contracts:'Договори',people:'Слухачі',courses:'Програми',posts:'Оголошення',page:'Редактор сайту',brand:'Оформлення',roles:'Адміністратори'};
   const paths={
+    contracts:'M5 2h10l4 4v16H5zM14 2v6h5M8 12h8M8 16h5',
     apps:'M6 4H4v17h16V4h-3M9 2h6v5H9zM8 12h8M8 16h5',
     people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4a4 4 0 0 1 0 7m2 4a5 5 0 0 1 4 5',
     courses:'M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 5v15',
@@ -150,6 +151,7 @@
     $('#menu').innerHTML=Object.keys(labels).filter(k=>owner||k!=='roles').map(k=>`<button data-section="${k}" ${section===k?'aria-current="page"':''}>${icon(k)}${labels[k]}</button>`).join('');
     $('#title').textContent=labels[section];
     $('#tools').innerHTML=section==='courses'?button('＋ Додати програму','course','','primary'):section==='posts'?button('＋ Створити оголошення','post','','primary'):'';
+    if(section==='contracts'){view.innerHTML='<div id="contractRoot"></div>';return window.DPUContracts($('#contractRoot'),user,data);}
     if(section==='page'){
       view.innerHTML='<div id="studioRoot"></div>';
       const seq=epoch;

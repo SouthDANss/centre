@@ -67,7 +67,7 @@
     return {fields,menu,blocks:slots.map(id=>({id})),footerLogo:'',headerLogo:''};
   }
   function target(v){
-    if(/^(#[-\w]+|\/(?:portal|admin)?(?:#[\w-]+)?|mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}|tel:\+?[\d -]{6,30})$/i.test(v))return v;
+    if(/^(#[-\w]+|\/(?:portal|admin|oferta)?(?:#[\w-]+)?|mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}|tel:\+?[\d -]{6,30})$/i.test(v))return v;
     try{const u=new URL(v);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
     return '#';
   }
@@ -116,6 +116,7 @@
       if(item.button){a.className='nav-cta';a.append(' ↗');}
       nav.append(a);
     }
+    if(!nav.querySelector('a[href="/oferta"]')){const a=document.createElement("a");a.href="/oferta";a.textContent="Оферта";nav.insertBefore(a,nav.querySelector(".nav-cta"));}
     const checkWidth=()=>{
       const spacious=innerWidth>680;
       const bar=nav.closest('header');

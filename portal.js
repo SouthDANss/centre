@@ -88,6 +88,7 @@
     if (user && user.emailVerified && !dashboard.hidden && $('#accountEmail').textContent===user.email && renderedUid===user.uid) return;
     revision++;
     renderedUid=user?.uid;
+    $("#personalDocs")?.replaceChildren();
     message.textContent='';
     $('#firstVisit').hidden=!!user;
     if (user) $('#password').value='';
@@ -120,6 +121,7 @@
         list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
         return;
       }
+      const docs=$("#personalDocs");if(docs&&window.DPUContracts){const root=document.createElement("div");docs.replaceChildren(root);window.DPUContracts(root,user);}
       if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
       list.innerHTML = data.enrollments.map(item => {
         const payment = String(item.paymentStatus || 'Очікує рахунку');
