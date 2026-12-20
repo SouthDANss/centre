@@ -2,8 +2,10 @@
   'use strict';
   const $=s=>document.querySelector(s), {escape:h,money,date,applyTheme,bill,external}=window.DPU_UI;
   const gate=$('#gate'), desk=$('#desk'), dialog=$('#editor'), login=$('#login'), msg=$('#loginMessage'), panel=$('#panel'), view=$('#view');
-  const labels={apps:'Заявки',contracts:'Договори',people:'Слухачі',courses:'Програми',posts:'Оголошення',page:'Редактор сайту',brand:'Оформлення',roles:'Адміністратори'};
+  const labels={apps:'Заявки',contracts:'Договори',people:'Слухачі',courses:'Програми',learning:'Тести й сертифікати',posts:'Оголошення',page:'Редактор сайту',brand:'Оформлення',roles:'Адміністратори'};
+  let quizCourse='';
   const paths={
+    learning:'M4 3h16v12H4z M8 9l3 3 5-6 M9 15v7l3-2 3 2v-7',
     contracts:'M5 2h10l4 4v16H5zM14 2v6h5M8 12h8M8 16h5',
     apps:'M6 4H4v17h16V4h-3M9 2h6v5H9zM8 12h8M8 16h5',
     people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4a4 4 0 0 1 0 7m2 4a5 5 0 0 1 4 5',
@@ -100,7 +102,7 @@
   });
   function session(u){
     if((u?.uid||'')!==(auth.currentUser?.uid||''))return;
-    epoch++;user=u;wipe();track(false);mode(false);resetFilters();section='apps';
+    epoch++;user=u;wipe();track(false);mode(false);resetFilters();section=window.location?.hash==='#learning'?'learning':'apps';
     login.hidden=!!u;$('#signed').hidden=!u;$('#identity').textContent=u?.email||'';
     $('#enter').disabled=false;login.elements.password.value='';
     if(!u)return;
@@ -139,7 +141,7 @@
       notice(saved?'Зміни збережено. Оновіть дані, щоб побачити результат.':e.status?e.message:'Не вдалося отримати відповідь. Оновіть дані перед повторною спробою.',true);
     }finally{if(seq===epoch)track(false);}
   }
-  const unsaved=()=>!!$('#studioRoot[data-dirty=yes]');
+  const unsaved=()=>!!$('#studioRoot[data-dirty=yes],#learnRoot[data-dirty=yes]');
   const canLeave=()=>!unsaved()||confirm('Залишити редактор без збереження змін?');
   window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue='';}});
   $('#reload').onclick=()=>{if(canLeave())sync();};
@@ -152,6 +154,11 @@
     $('#menu').innerHTML=Object.keys(labels).filter(k=>owner||k!=='roles').map(k=>`<button data-section="${k}" ${section===k?'aria-current="page"':''}>${icon(k)}${labels[k]}</button>`).join('');
     $('#title').textContent=labels[section];
     $('#tools').innerHTML=section==='courses'?button('＋ Додати програму','course','','primary'):section==='posts'?button('＋ Створити оголошення','post','','primary'):'';
+    if(section==='learning'){
+      view.innerHTML='<div id="learnRoot"></div>';
+      const seq=epoch;
+      return window.DPULearn.admin($('#learnRoot'),data.courses,quizCourse,id=>{quizCourse=id;},body=>request(body,false,seq,'/api/learning'));
+    }
     if(section==='contracts'){view.innerHTML='<div id="contractRoot"></div>';return window.DPUContracts($('#contractRoot'),user,data);}
     if(section==='page'){
       view.innerHTML='<div id="studioRoot"></div>';
@@ -198,7 +205,7 @@
       show=group=>{const a=group[0];return `<div class="row"><div><b>${h(a.name)}</b> · ${h(a.email)}<small>${h([a.org,a.phone].filter(Boolean).join(' · '))}</small><small>Заявок — ${group.length} · Зараховано — ${group.filter(x=>x.status==='Зараховано').length}</small></div>${button('Картка слухача','person',a.id)}</div>`;};
     }else if(section==='courses'){
       list=data.courses.filter(c=>matches(c.title,c.category,c.format)&&(!filter||c.status.toLowerCase()===filter));
-      show=c=>`<div class="row"><div>${status(c.status==='hidden'?'Прихована':c.dates?.closed?'Реєстрацію завершено':'Активна')} <b>${h(c.title)}</b>${c.dates?`<small>Реєстрація до ${short(c.dates.close)} включно · навчання ${short(c.dates.from)} — ${short(c.dates.to)}${c.intake.self?' · автоматичні заяви':''}</small>`:''}<small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div>${button('Редагувати','course',c.id)}</div>`;
+      show=c=>`<div class="row"><div>${status(c.status==='hidden'?'Прихована':c.dates?.closed?'Реєстрацію завершено':'Активна')} <b>${h(c.title)}</b>${c.dates?`<small>Реєстрація до ${short(c.dates.close)} включно · навчання ${short(c.dates.from)} — ${short(c.dates.to)}${c.intake.self?' · автоматичні заяви':''}</small>`:''}<small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div><div class="study-actions">${button('Тести','learn',c.id)}${button('Редагувати','course',c.id)}</div></div>`;
     }else{
       list=data.posts.filter(p=>matches(p.title,p.body)&&(!filter||p.state===filter));
       show=p=>`<div class="row"><div>${status(p.state==='published'?'Опубліковано':'Чернетка')} <b>${h(p.title)}</b><small>${h(date(p.created))} · ${h(p.body.slice(0,150))}</small></div>${button('Редагувати','post',p.id)}</div>`;
@@ -315,7 +322,7 @@
       <div class="pair">${dayField('close','Реєстрація до (включно)')}${dayField('due','Сплатити до (необов’язково)')}</div>
       <div class="pair">${dayField('from','Початок навчання')}${dayField('to','Завершення навчання')}</div>
       <small>Реєстрація діє до кінця вказаного дня за Києвом. Для автоматичного закриття набір оновлюється щохвилини в Google Таблиці. Без окремого строку оплатити можна до дня перед початком занять включно.</small>
-      ${v.intake?`<label class="check"><input type="checkbox" name="newIntake">Новий набір лише для наступних заявок</label><small>Для виправлення дат поточного набору залиште позначку порожньою. Підписані документи зберігаються без змін.</small>`:
+      ${v.intake?`<label class="check"><input type="checkbox" name="newIntake">Новий набір лише для наступних заявок</label><small>Для виправлення дат поточного набору залиште позначку порожньою. Для наступної групи поставте позначку, щоб попередні слухачі зберегли доступ до своїх тестів. Підписані документи зберігаються без змін.</small>`:
         v.id?`<label class="check"><input type="checkbox" name="includePending">Додати також наявні заявки цієї програми без рахунку</label>`:''}
       <div id="paidSetup">
         <label class="check"><input type="checkbox" name="self" ${s.self!==false?'checked':''}>Автоматично готувати заяви для фізичних осіб</label>
@@ -348,7 +355,7 @@
       ${area('description','Про програму',v.description,9500,false,5)}
       ${area('audience','Для кого',v.audience,1600)}
       ${area('results','Результати навчання',v.results,4000)}
-      <div class="rule stack"><h3>Матеріали програми</h3><p>Зараховані слухачі матимуть доступ до матеріалів і після закриття набору. Зовнішні сервіси мають власні налаштування доступу.</p>
+      <div class="rule stack"><h3>Матеріали програми</h3><p>Для видачі сертифіката створіть тест у розділі «Тести й сертифікати». Google Форми тут слугують лише додатковими матеріалами.</p><p>Зараховані слухачі матимуть доступ до матеріалів і після закриття набору. Зовнішні сервіси мають власні налаштування доступу.</p>
       <div><div id="modules">${(v.materials||[]).map(moduleHTML).join('')}</div>${button('＋ Додати матеріал','module')}</div></div>
       <div class="rule stack">${select('status','Публікація',[['hidden','Прихована · набір закрито'],['active','На сайті · відкрити набір']],v.status==='closed'?'active':v.status?.toLowerCase())}
       <label class="check"><input type="checkbox" name="featured" ${v.featured?'checked':''}>Показати позначку «Рекомендовано»</label></div>${save('Зберегти програму')}`,
@@ -466,6 +473,7 @@
           v=>sync({...ref(a),action:'payment',payment:'Очікує оплати',reason:v.reason}));break;
       case 'invoice':invoice(a);break;
       case 'approve':case 'reject':case 'reopen':case 'pay':case 'unpay':case 'free':change(a,act);break;
+      case 'learn':quizCourse=id;section='learning';resetFilters();render();break;
       case 'course':course(byId(data.courses,id));break;
       case 'post':post(byId(data.posts,id));break;
       case 'module':{

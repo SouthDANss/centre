@@ -26,6 +26,9 @@
     "api/contracts.js": {
       "includeFiles": "{offers/**,node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf}"
     },
+    "api/learning.js": {
+      "includeFiles": "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"
+    },
     "api/offers.js": {
       "includeFiles": "offers/**"
     }

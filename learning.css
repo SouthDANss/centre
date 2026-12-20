@@ -1,0 +1,60 @@
+.lr{--lr-navy:var(--navy,#102b55);--lr-gold:var(--gold,#d5ad58);--lr-line:#dce4ee;color:#172f4d;font:14px/1.55 Manrope,Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
+.lr *{box-sizing:border-box;min-width:0}
+.lr p,.lr h3,.lr h2{margin:0}
+.lr p{font-size:14px;line-height:1.55;color:#52657d}
+.lr h3,.lr strong{font-size:17px;line-height:1.4}
+.lr h3{margin:5px 0}
+.lr-grid,.lr-study,.lr-study form{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.lr-study{border-top:1px solid var(--lr-line);padding-top:20px;margin-top:22px;scroll-margin-top:96px}
+.lr-box,.lr-banner,.lr-hint,.lr-question,.lr-picker{padding:clamp(14px,2.2vw,24px);border-radius:14px}
+.lr-box,.lr-picker{border:1px solid var(--lr-line);background:white;margin:0}
+.lr-line,.lr-banner,.lr-actions,.lr-tabs,.study-actions,.lr-check,.lr-choice,.lr-option,.lr-progress{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.lr-line,.lr-banner{justify-content:space-between;gap:16px}
+.lr-line>div:first-child,.lr-banner>div:first-child{flex:1 1 230px}
+.lr-banner{color:#fff;background:var(--lr-navy);border-left:5px solid var(--lr-gold)}
+.lr-banner strong{display:block;color:#fff;margin-bottom:4px}
+.lr-banner>div>div{font-size:13px;color:#e2eaf5}
+.lr-hint{background:#edf3fa;border-left:3px solid #94add1;border-radius:6px}
+.lr-pill{display:inline-block;color:#785219;background:#fff4d7;font-weight:700;font-size:12px;border-radius:16px;padding:5px 11px}
+.lr .lr-ok,.lr .lr-done,.lr-success{background:#e9f8f1;color:#166641;border-color:#b4e1cf}
+.lr-question{background:#f5f8fc}
+.lr .lr-link{border:0;background:transparent;color:#8d3831}
+.lr button{font:700 14px/1.4 Manrope,Arial,sans-serif;background:white;color:var(--lr-navy);border:1px solid #c8d5e5;border-radius:9px;min-height:42px;padding:9px 15px;cursor:pointer;width:auto;max-width:100%;white-space:normal}
+.lr button:hover{border-color:var(--lr-navy);box-shadow:0 3px 12px #152e5115}
+.lr button.lr-main,.lr button.lr-selected{background:var(--lr-navy);color:white;border-color:var(--lr-navy)}
+.lr button.lr-gold{background:var(--lr-gold);color:#10233f;border:none}
+.lr-tabs{gap:6px}
+.lr-tabs button:not(.lr-selected){border-color:transparent;background:transparent}
+.lr-tabs button:not(.lr-selected):hover{background:#e6edf6}
+.lr-cols,.lr-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+.lr-picker{grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr)}
+.lr-fields{grid-template-columns:repeat(5,minmax(0,1fr))}
+.lr label.lr-check,.lr-choice label,.lr label.lr-option{display:flex;align-items:center;gap:10px;cursor:pointer;flex-wrap:nowrap}
+.lr input[type=radio],.lr input[type=checkbox]{accent-color:var(--lr-navy);width:18px;height:18px;padding:0;margin:0;flex-shrink:0;appearance:auto}
+.lr-choice{flex-wrap:nowrap}
+.lr-choice>input{flex:1}
+.lr .lr-option{padding:11px 13px;margin-top:9px;border:1px solid var(--lr-line);border-radius:10px;font:500 15px/1.45 Manrope,Arial,sans-serif;white-space:pre-line}
+.lr-option span{font-weight:800;color:var(--lr-navy);flex-shrink:0}
+.lr .lr-option:has(:checked),.lr .lr-option:hover{background:#eef5ff;border-color:#6489bd}
+.lr fieldset{padding-top:10px;min-inline-size:0}
+.lr legend{font-size:16px;font-weight:700;padding:0 8px;max-width:100%;white-space:pre-line}
+.lr details{margin-top:8px}
+.lr details p{margin:12px 0;border-top:1px solid #cde4db;padding:9px 0}
+.lr summary{cursor:pointer;font-weight:700}
+.lr progress{accent-color:#22805b;height:12px;flex:1;min-width:84px}
+.lr-error:not(:empty),.lr-success:not(:empty){padding:12px 16px;border-radius:8px}
+.lr-error{color:#923a35;background:#fff0ed}
+.lr [data-message]:empty{display:none}
+.lr-canvas{background:#e7edf5;padding:14px;border-radius:10px;display:grid;justify-items:center}
+.lr-canvas canvas{display:block;width:auto;height:auto;max-width:100%;max-height:65vh;cursor:crosshair;background:white;box-shadow:0 2px 12px #102b551c}
+.lr [data-sample]{font-variant-numeric:tabular-nums}
+@media(max-width:800px){
+ .lr-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lr-cols{grid-template-columns:minmax(0,1fr)}
+ .lr-actions button,.lr-banner button{flex:1 1 175px}
+ .lr button{padding:9px 11px}
+ .lr-canvas{padding:4px}
+ .lr-tabs button{font-size:13px}
+ .lr-tabs{gap:2px}
+ .lr-choice{gap:6px}
+}

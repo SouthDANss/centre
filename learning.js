@@ -1,0 +1,419 @@
+(() => {
+  'use strict';
+  const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const date=s=>s?.split('-').reverse().join('.')||'—';
+  const letters='АБВГД';
+  const button=(text,cmd,id='',style='')=>`<button type="button" class="${style}" data-go="${cmd}" data-value="${h(id)}">${h(text)}</button>`;
+  const option=(v,label,selected)=>`<option value="${h(v)}" ${selected===v?'selected':''}>${h(label)}</option>`;
+  const pill=(label,done=false)=>`<span class="lr-pill ${done?'lr-ok':''}">${h(label)}</span>`;
+  const rule=q=>q.threshold?'Прохідний бал — '+q.threshold+'%':'Достатньо відповісти на всі запитання';
+  const limit=q=>q.max?'Спроби — '+q.used+' з '+q.max:'Необмежено спроб';
+  const result=q=>q.used?`${q.correct} з ${q.total} · ${q.score}% · ${date(q.when)}`:'Ще немає спроб';
+  function download(data,name){
+    const bytes=Uint8Array.from(atob(data.pdf),c=>c.charCodeAt(0));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    a.download=name+'.pdf';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }
+  function message(root,error,ok=false){
+    const target=root.querySelector('[data-message]');
+    if(!target)return;
+    target.className=ok?'lr-success':'lr-error';
+    target.textContent=error?.message||error||'Не вдалося завантажити дані. Оновіть сторінку.';
+    target.scrollIntoView({block:'nearest'});
+  }
+  async function learner(list,uid,request){
+    const slots=[...list.querySelectorAll('[data-study]')];
+    if(!slots.length)return;
+    try{
+      const {items}=await request({action:'mine'});
+      for(const slot of slots){
+        const item=items.find(r=>r.app===slot.dataset.study);
+        if(item&&slot.isConnected)study(slot,uid,item,request);
+      }
+    }catch{
+      if(!slots[0].isConnected)return;
+      slots[0].innerHTML='<div class="lr-error">Не вдалося перевірити доступність тестів. '+button('Повторити','retry')+'</div>';
+      slots[0].querySelector('button').onclick=()=>{slots[0].replaceChildren();learner(list,uid,request);};
+    }
+  }
+  function study(root,uid,current,request){
+    root.className='lr lr-study';
+    let busy=false,feedback;
+    const key=q=>['dpu-test',uid,current.app,q.rev,q.used].join(':');
+    const saved=q=>{
+      try{const a=JSON.parse(localStorage.getItem(key(q)));if(Array.isArray(a)&&a.length===q.count)return a;}catch{}
+      return Array(q.count).fill(null);
+    };
+    function intro(){
+      const {tests,certificate:c,complete,opens,open,ready}=current;
+      const count=tests.filter(q=>q.passed).length;
+      const pending=complete&&!c;
+      root.innerHTML=`<div class="lr-line"><strong>Підсумкове тестування</strong>${pill(c?'Навчання завершено':'Складено '+count+' з '+tests.length,!!c||complete)}</div>
+        <div data-message role="status"></div>
+        ${feedback?`<section class="lr-box ${feedback.passed?'lr-done':''}"><b>${feedback.passed?'Тест складено':'Спробу завершено'} · ${feedback.score}%</b>
+          <p>Правильних відповідей — ${feedback.correct} із ${feedback.total}.</p>
+          ${feedback.notes.length?`<details><summary>Переглянути відповіді</summary>${feedback.notes.map((v,i)=>`<p>${i+1}. ${h(v.prompt)}<br><b>${v.correct?'✓ Вірно':'Правильна відповідь'} · ${h(v.right)}</b>${v.note?'<br>'+h(v.note):''}</p>`).join('')}</details>`:''}</section>`:''}
+        ${c?`<div class="lr-banner"><div><strong>Ваш сертифікат</strong><div>${h(c.number)} · ${date(c.date)}</div></div>${button('Завантажити PDF','pdf',c.id,'lr-gold')}</div>`:
+          !open?`<div class="lr-hint">Тести відкриються ${date(opens)} о 00:00 за Києвом. Пройти їх можна і пізніше. ${button('Перевірити доступ','refresh')}</div>`:
+          pending?`<div class="lr-hint">Усі тести складено. ${ready?button('Отримати сертифікат','issue'):'Сертифікат з’явиться тут після налаштування видачі Центром.'}</div>`:
+          '<p>Для сертифіката складіть усі тести. Таймера й кінцевої дати немає.</p>'}
+        ${tests.map((q,i)=>`<section class="lr-box lr-line"><div><b>${h(q.title)}</b><p>Запитань — ${q.count} · ${rule(q)}</p>
+          ${q.used?`<p>${result(q)}</p>`:''}${!c&&!q.passed?`<p>${limit(q)}</p>`:''}</div>
+          ${q.passed?pill('✓ Складено',true):c?'':!open?pill('З '+date(opens)):q.blocked?'<p>Спроби вичерпано. Зверніться до Центру по додаткову спробу.</p>':
+            button(saved(q).some(v=>v!=null)?'Продовжити':q.used?'Спробувати ще':'Почати тест','start',i,'lr-main')}</section>`).join('')}`;
+    }
+    function start(q){
+      const answers=saved(q);
+      root.innerHTML=`<div class="lr-line"><strong>${h(q.title)}</strong>${button('Повернутися','back')}</div>
+        <p>${rule(q)} · ${limit(q)} · Без таймера</p>
+        <div class="lr-progress"><span></span><progress max="${q.count}"></progress></div>
+        <form>${q.questions.map((v,i)=>`<fieldset class="lr-box"><legend>${i+1}. ${h(v.prompt)}</legend>
+          ${v.options.map((o,j)=>`<label class="lr-option"><input type="radio" required name="q${i}" value="${j}" ${answers[i]===j?'checked':''}>
+            <span>${letters[j]}</span>${h(o)}</label>`).join('')}</fieldset>`).join('')}
+        <div data-message role="status"></div><p data-draft>Спроба зараховується лише після надсилання.</p>
+        <div class="lr-actions"><button type="submit" class="lr-main">Надіслати відповіді</button>${button('Завершити пізніше','back')}</div></form>`;
+      const form=root.querySelector('form');
+      function count(){
+        const n=answers.filter(v=>v!=null).length;
+        root.querySelector('progress').value=n;
+        root.querySelector('.lr-progress span').textContent='Відповіли на '+n+' із '+q.count;
+      }
+      count();
+      form.onchange=e=>{
+        answers[+e.target.name.slice(1)]=+e.target.value;count();
+        const note=root.querySelector('[data-draft]');
+        try{localStorage.setItem(key(q),JSON.stringify(answers));note.textContent='Відповіді збережено в цьому браузері. Спроба ще не зарахована.';}
+        catch{note.textContent='Цей браузер не зберігає чернетку. Не закривайте сторінку до надсилання.';}
+      };
+      form.onsubmit=e=>{
+        e.preventDefault();e.stopPropagation();
+        run(async()=>{
+          current=await request({action:'answer',app:current.app,quiz:q.quiz,rev:q.rev,used:q.used,answers});
+          try{localStorage.removeItem(key(q));}catch{}
+          feedback=current.result;intro();
+          root.scrollIntoView({block:'nearest'});
+          if(current.ready)await issue();
+        });
+      };
+      root.scrollIntoView({block:'start'});
+    }
+    async function issue(){
+      root.querySelector('[data-message]').textContent='Формуємо сертифікат…';
+      current=await request({action:'issue',app:current.app});intro();
+    }
+    async function run(fn){
+      if(busy)return;
+      busy=root.inert=true;
+      try{await fn();}catch(e){message(root,e);}finally{busy=root.inert=false;}
+    }
+    root.onclick=e=>{
+      const b=e.target.closest('[data-go]');if(!b)return;
+      const {go,value}=b.dataset;
+      if(go==='start'){feedback=null;start(current.tests[+value]);}
+      if(go==='back')intro();
+      if(go==='pdf')run(async()=>download(await request({action:'pdf',id:value}),'Certificate-'+current.certificate.number.replace(/[^\d-]/g,'')));
+      if(go==='refresh')run(async()=>{
+        const {items}=await request({action:'mine'});
+        const next=items.find(i=>i.app===current.app);
+        if(!next)return root.replaceChildren();
+        current=next;intro();if(current.ready)await issue();
+      });
+      if(go==='issue')run(issue);
+    };
+    intro();if(current.ready)run(issue);
+    // Wake a tab left open overnight. The API remains authoritative for access.
+    if(!current.open&&!current.certificate){
+      const wake=()=>{
+        if(!root.isConnected||current.open)return;
+        const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'});
+        if(today>=current.opens&&!document.hidden&&!busy){
+          root.querySelector('[data-go=refresh]')?.click();
+          return;
+        }
+        setTimeout(wake,30000);
+      };
+      setTimeout(wake,15000);
+    }
+  }
+
+  const blankQuestion=()=>({prompt:'',options:['','','',''],key:0,note:''});
+  const field=(label,key,v,attrs='')=>`<label>${label}<input name="${key}" value="${h(v)}" ${attrs}></label>`;
+  const num=(label,key,v,min,max)=>field(label,key,v,`type="number" min="${min}" max="${max}" required`);
+  function editor(q){
+    return `<form id="lr-editor" class="lr-box lr-grid">
+      <div class="lr-line"><h2>${q.quiz?'Редагування тесту':'Новий тест'}</h2>${button('Закрити','cancel')}</div>
+      ${field('Назва тесту','title',q.title,'maxlength="160" required')}
+      <div class="lr-cols">
+        <label>Кількість спроб<select name="limit">${option('0','Без обмежень',String(q.limit))}${Array.from({length:99},(_,i)=>option(i+2,i+2,q.limit)).join('')}</select></label>
+        ${num('Прохідний бал, %','threshold',q.threshold,0,100)}
+      </div>
+      <p>За 0% достатньо відповісти на всі запитання. Успішні результати та використані спроби зберігаються після редагування.</p>
+      <div class="lr-grid" data-questions>${q.questions.map((v,i)=>`<section class="lr-question lr-grid">
+        <div class="lr-line"><strong>Запитання ${i+1}</strong>${q.questions.length>1?button('Видалити запитання','remove',i,'lr-link'):''}</div>
+        <label>Текст запитання<textarea name="p${i}" required maxlength="1500" rows="2">${h(v.prompt)}</textarea></label>
+        <p>Позначте одну правильну відповідь кружечком ліворуч.</p>
+        ${v.options.map((o,j)=>`<div class="lr-choice"><label><input type="radio" name="k${i}" value="${j}" ${v.key===j?'checked':''} required aria-label="Правильна відповідь ${letters[j]}">${letters[j]}</label>
+          <input aria-label="Варіант ${letters[j]}" name="o${i}-${j}" required maxlength="600" value="${h(o)}">
+          ${v.options.length>2?button('×','drop',i+'-'+j,'lr-link'):''}</div>`).join('')}
+        ${v.options.length<5?`<div>${button('＋ Варіант відповіді','option',i)}</div>`:''}
+        ${field('Пояснення після успішного складання (за бажанням)','n'+i,v.note,'maxlength="700"')}
+      </section>`).join('')}</div>
+      <div>${button('＋ Запитання','add')}</div>
+      <div class="lr-actions"><button type="submit" value="published" class="lr-main">${q.state==='published'?'Зберегти зміни':'Опублікувати тест'}</button>
+      <button type="submit" value="draft">${q.state==='published'?'Зняти з публікації':'Зберегти чернетку'}</button></div>
+      <div data-message role="status"></div></form>`;
+  }
+  function capture(form,q){
+    const f=new FormData(form),get=k=>f.get(k);
+    return {...q,title:get('title'),threshold:get('threshold')===''?'':+get('threshold'),limit:+get('limit'),
+      questions:q.questions.map((v,i)=>({prompt:get('p'+i),options:v.options.map((_,j)=>get('o'+i+'-'+j)),key:+get('k'+i),note:get('n'+i)}))};
+  }
+  function testList(d,scope){
+    if(!scope)return '<div class="lr-hint">У розділі «Програми» вкажіть дати навчання. Тоді зможете додати тест для цього набору.</div>';
+    return `<div class="lr-banner"><div><strong>Доступ із ${date(scope.to)} · 00:00 за Києвом</strong>
+      <div>Без таймера та кінцевої дати. Усі опубліковані тести обов’язкові для сертифіката.</div></div>${button('＋ Створити тест','new','','lr-gold')}</div>
+      ${d.tests.map((t,i)=>`<section class="lr-box lr-line"><div>${t.state==='published'?pill('Опубліковано',true):pill('Чернетка')}
+        <h3>${h(t.title)}</h3><p>Запитань — ${t.questions.length} · ${rule(t)} · ${t.limit?'Спроб — '+t.limit:'Необмежено спроб'}</p></div>
+        <div class="lr-actions">${button('Редагувати','edit',i)}${button('Копія','copy',i)}</div></section>`).join('')||
+        '<div class="lr-box"><h3>У цьому наборі ще немає тестів</h3><p>Додайте запитання й позначте правильні відповіді. Чернетки побачать лише адміністратори.</p></div>'}
+      <p>${d.template?.active?'Автовидачу ввімкнено. Наступний номер — '+h(d.next):'Автовидачу вимкнено. Додайте бланк і перевірте нумерацію у вкладці «Шаблон».'}</p>`;
+  }
+  function results(d){
+    const enrolled=d.students.length;
+    return `<div class="lr-line"><h3>Зараховано — ${enrolled} · Сертифікатів — ${d.registry.length}</h3>${button('Оновити','reload')}</div>
+      ${d.students.map((p,i)=>`<section class="lr-box lr-grid"><div class="lr-line"><strong>${h(p.name)} · № ${h(p.app)}</strong>${p.number?pill(p.number,true):''}</div>
+        ${p.tests.map((s,j)=>`<div class="lr-line"><div>${h(d.tests[j].title)} ${s.passed?pill('✓ Складено',true):''}
+          <p>${result(s)} · ${limit(s)}</p></div>${s.blocked&&!s.passed&&!p.number?button('＋ Дати спробу','extra',i+'-'+j):''}</div>`).join('')}</section>`).join('')||'<p>У цьому наборі ще немає зарахованих слухачів.</p>'}`;
+  }
+  function registry(d){
+    return `<div class="lr-line"><h3>Видано — ${d.registry.length}</h3>${button('Оновити','reload')}</div>
+      ${d.registry.slice().reverse().map(c=>`<div class="lr-box lr-line"><div><strong>${h(c.name)}</strong><p>${h(c.number)} · ${date(c.date)}</p>
+      <p>Тести складено ${date(c.passed)}</p></div>${button('Завантажити PDF','adminPdf',c.id)}</div>`).join('')||
+      '<p>Тут з’являться сертифікати цього набору після успішного тестування.</p>'}`;
+  }
+  async function admin(root,courses,id,select,request){
+    root.className='lr lr-grid';
+    const $=s=>root.querySelector(s);
+    if(!courses.length){root.innerHTML='<p>Спочатку додайте навчальну програму.</p>';return;}
+    let course=courses.find(c=>c.id===id)||courses.find(c=>c.intake)||courses[0];
+    let scope=course.intake,tab='tests',data,edit,busy=false;
+    const tabs={tests:'Тести',results:'Результати',template:'Шаблон',registry:'Реєстр сертифікатів'};
+    const send=async body=>{
+      const res=await request({...body,course:course.id,intake:scope?.id});
+      if(!root.isConnected)throw Error();
+      return res;
+    };
+    const scopes=()=>course.intake?[course.intake,...(course.intake.previousIntakes||[]).slice().reverse()]:[];
+    const leave=()=>root.dataset.dirty!=='yes'||confirm('Вийти без збереження змін?');
+    const dirty=()=>{root.dataset.dirty='yes';};
+    async function use(fn){
+      if(busy)return;
+      busy=root.inert=true;
+      try{await fn();}
+      catch(e){
+        if(!$('[data-message]'))root.insertAdjacentHTML('afterbegin','<div data-message role="alert"></div>');
+        message(root,e);
+      }finally{busy=root.inert=false;}
+    }
+    async function refresh(notice){
+      const fresh=await send({action:'dashboard'});
+      if(!root.isConnected)return;
+      data=fresh;edit=null;delete root.dataset.dirty;
+      root.innerHTML=`<div class="lr-cols lr-picker">
+        <label>Навчальна програма<select id="lr-course">${courses.map(c=>option(c.id,c.title,course.id)).join('')}</select></label>
+        <label>Набір<select id="lr-scope">${scopes().map((s,i)=>option(s.id,date(s.from)+' — '+date(s.to)+(i?'':' · поточний'),scope.id)).join('')||'<option>Дати не встановлено</option>'}</select></label>
+        </div><div class="lr-tabs">${Object.entries(tabs).map(([k,v])=>button(v,'tab',k,k===tab?'lr-selected':'')).join('')}</div>
+        <div id="lr-content" class="lr-grid"></div>`;
+      $('#lr-course').onchange=e=>{
+        if(!leave()){e.target.value=course.id;return;}
+        course=courses.find(c=>c.id===e.target.value);select(course.id);scope=course.intake;load();
+      };
+      $('#lr-scope').onchange=e=>{
+        if(!leave()){e.target.value=scope.id;return;}
+        scope=scopes().find(s=>s.id===e.target.value);load();
+      };
+      const content=$('#lr-content');
+      if(tab==='template'){
+        content.innerHTML='<p>Завантажуємо бланк…</p>';
+        const jpg=data.template?(await send({action:'background'})).jpg:'';
+        templateEditor(content,data,scope,jpg,send,refresh,dirty,use);
+      }else{
+        content.innerHTML='<div data-message role="status"></div>'+({tests:testList,results,registry})[tab](data,scope);
+      }
+      if(notice)message(root,notice,true);
+    }
+    function load(){
+      root.innerHTML='<p>Завантажуємо дані…</p>';
+      use(()=>refresh());
+    }
+    function showEditor(){
+      const content=$('#lr-content');
+      content.innerHTML=editor(edit);
+      const form=$('#lr-editor');
+      form.oninput=dirty;
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const state=e.submitter?.value||edit.state;
+        if(state==='draft'&&edit.state==='published'&&!confirm('Цей тест більше не буде обов’язковим для набору. Зняти з публікації?'))return;
+        use(async()=>{
+          const q=capture(form,edit);
+          await send({action:'quiz',...q,rev:q.id,state});
+          delete root.dataset.dirty;
+          await refresh(state==='published'?'Тест опубліковано.':'Чернетку збережено.');
+        });
+      };
+    }
+    root.onclick=e=>{
+      const b=e.target.closest('[data-go]');if(!b||busy)return;
+      const {go,value}=b.dataset;
+      const [i,j]=value.split('-').map(Number);
+      if(go==='tab'||go==='cancel'||go==='reload'){
+        if(!leave())return;
+        if(go==='tab')tab=value;
+        load();return;
+      }
+      if(go==='extra')return use(async()=>{
+        const p=data.students[i],q=data.tests[j];
+        await send({action:'extra',app:p.app,quiz:q.quiz,rev:q.id,extra:p.tests[j].extra});await refresh('Додаткову спробу надано.');
+      });
+      if(go==='adminPdf')return use(async()=>download(await send({action:'adminPdf',id:value}),'Certificate-'+value));
+      if(['new','edit','copy'].includes(go)){
+        edit=go==='new'?{title:'Підсумковий тест',limit:3,threshold:0,state:'draft',questions:[blankQuestion()]}:structuredClone(data.tests[i]);
+        if(go==='copy'){edit.quiz=edit.id='';edit.title+=' (копія)';edit.state='draft';}
+        showEditor();return;
+      }
+      if(!edit)return;
+      edit=capture($('#lr-editor'),edit);
+      const list=edit.questions,v=list[i];
+      if(go==='add')list.push(blankQuestion());
+      if(go==='remove')list.splice(i,1);
+      if(go==='option')v.options.push('');
+      if(go==='drop'){v.options.splice(j,1);if(v.key===j)v.key=0;else if(v.key>j)v.key--;}
+      dirty();showEditor();
+      if(go==='add')$('[name="p'+(list.length-1)+'"]').focus();
+      if(go==='option')$('[name="o'+i+'-'+(v.options.length-1)+'"]').focus();
+    };
+    load();
+  }
+
+  async function compress(file){
+    if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>16000000)throw Error('Виберіть PNG, JPG або WebP до 16 МБ.');
+    const img=await createImageBitmap(file);
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    try{
+      for(const edge of [3000,2400,1800,1400]){
+        const scale=Math.min(1,edge/Math.max(img.width,img.height));
+        canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const jpg=canvas.toDataURL('image/jpeg',.91).split(',')[1];
+        if(jpg.length<=1584000)return jpg;
+      }
+      throw Error('Спробуйте зменшити роздільність зображення.');
+    }finally{img.close();}
+  }
+  function templateEditor(root,d,scope,original,send,refresh,dirty,use){
+    const names={name:'ПІБ',number:'Номер',date:'Дата'};
+    const base=(x,y,size)=>({x,y,size,color:'#102b55'});
+    const t=structuredClone(d.template||{fields:{name:base(50,48,26),number:base(30,86,14),date:base(72,86,14)},
+      prefix:'ПК 44550814',first:1,suffix:'-{рік}',basis:'pass',active:false});
+    const $=s=>root.querySelector(s);
+    let jpg='',image,selected='name';
+    root.innerHTML=`<form id="lr-template" class="lr-grid">
+      <div class="lr-hint">Один бланк для всіх наборів цієї програми. Зміни застосовуються лише до майбутніх сертифікатів. Раніше видані документи залишаться в реєстрі.</div>
+      <div class="lr-box lr-grid">
+        <label>Бланк без ПІБ, номера та дати · PNG, JPG або WebP<input type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <div class="lr-canvas"><canvas aria-label="Розміщення тексту на бланку" width="960" height="680"></canvas></div>
+        <p>Виберіть поле й натисніть на бланк у місці, де має бути центр напису. Для вирівнювання посередині вкажіть 50% по горизонталі.</p>
+        <div class="lr-fields"><label>Поле<select name="part">${Object.entries(names).map(([k,v])=>option(k,v,selected)).join('')}</select></label>
+          ${num('По горизонталі, %','x',50,1,99)}${num('По вертикалі, %','y',48,1,99)}${num('Розмір, пт','size',26,6,60)}
+          ${field('Колір','color','#102b55','type="color"')}</div>
+        <div>${button('По центру','center')}</div>
+      </div>
+      <div class="lr-box lr-grid">
+        <h3>Нумерація та дата</h3>
+        <div class="lr-cols">${field('Серія перед знаком /','prefix',t.prefix,'maxlength="60"')}
+          ${num('Початковий номер','first',t.first,1,99999999)}
+          ${field('Закінчення номера','suffix',t.suffix,'maxlength="30"')}
+          <label>Дата на сертифікаті<select name="basis">${option('pass','День складання всіх тестів',t.basis)}${option('end','Останній день навчання',t.basis)}</select></label>
+        </div>
+        <p>Позначка {рік} додає дві останні цифри року. Для однакової серії та закінчення нумерація спільна. Перевірте перший вільний номер у вашому реєстрі ДПУ.</p>
+        <strong data-sample></strong>
+        <label class="lr-check"><input type="checkbox" name="active" ${t.active?'checked':''}> Автоматично видавати PDF після складання всіх опублікованих тестів</label>
+        <div class="lr-actions"><button class="lr-main" type="submit" value="template">Зберегти шаблон</button><button type="submit" value="preview">Завантажити зразок PDF</button></div>
+        <div data-message role="status"></div>
+      </div></form>`;
+    const form=$('form'),f=form.elements,canvas=$('canvas'),ctx=canvas.getContext('2d');
+    function controls(){
+      for(const [k,v] of Object.entries(t.fields[selected]))f[k].value=v;
+    }
+    function draw(){
+      const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'});
+      const when=f.basis.value==='end'&&scope?scope.to:today;
+      const prefix=f.prefix.value.trim(),suffix=f.suffix.value.trim();
+      const number=prefix===d.template?.prefix&&suffix===d.template?.suffix&&+f.first.value===d.template?.first&&when.slice(0,4)===today.slice(0,4)?
+        d.next:(prefix?prefix+'/':'')+f.first.value.padStart(6,'0')+suffix.replaceAll('{рік}',when.slice(2,4));
+      $('[data-sample]').textContent='Приклад номера — '+number;
+      const values={name:'Прізвище Ім’я По батькові',number,date:date(when)};
+      canvas.width=image?.naturalWidth||1200;canvas.height=image?.naturalHeight||850;
+      const w=canvas.width,y=canvas.height;
+      if(image)ctx.drawImage(image,0,0);
+      else{
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,y);ctx.strokeStyle='#d5ad58';ctx.lineWidth=3;ctx.strokeRect(28,28,w-56,y-56);
+        ctx.fillStyle='#56708e';ctx.font='32px Arial';ctx.textAlign='center';ctx.fillText('Додайте зображення бланка',w/2,y*.22);
+      }
+      for(const [key,part] of Object.entries(t.fields)){
+        const cx=w*part.x/100,cy=y*part.y/100;
+        ctx.font=`${part.size*Math.max(w,y)/841.89}px "DejaVu Sans", Arial`;
+        ctx.fillStyle=part.color;ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(values[key],cx,cy,Math.min(cx,w-cx)*1.94);
+        if(key===selected){
+          ctx.strokeStyle='#207bce';ctx.lineWidth=w/680;ctx.setLineDash([w/220,w/240]);
+          ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,y);ctx.stroke();
+        }
+      }
+    }
+    async function display(src){
+      const im=new Image();
+      im.src='data:image/jpeg;base64,'+src;await im.decode();
+      image=im;draw();
+    }
+    controls();draw();
+    if(original)display(original).catch(()=>message(root,'Не вдалося показати бланк.'));
+    $('input[type=file]').onchange=e=>{
+      const file=e.target.files[0];if(!file)return;
+      use(async()=>{
+        const next=await compress(file);await display(next);jpg=next;dirty();
+        $('[data-message]').textContent='';
+      });
+    };
+    f.part.onchange=()=>{selected=f.part.value;controls();draw();};
+    form.oninput=e=>{
+      const k=e.target.name;
+      if(!k||k==='part')return;
+      dirty();
+      if(['x','y','size','color'].includes(k)&&e.target.validity.valid)t.fields[selected][k]=k==='color'?e.target.value:+e.target.value;
+      draw();
+    };
+    canvas.onclick=e=>{
+      const rect=canvas.getBoundingClientRect(),pct=n=>Math.max(1,Math.min(99,Math.round(100*n)));
+      Object.assign(t.fields[selected],{x:pct((e.clientX-rect.left)/rect.width),y:pct((e.clientY-rect.top)/rect.height)});
+      controls();draw();dirty();
+    };
+    $('[data-go=center]').onclick=()=>{t.fields[selected].x=50;controls();draw();dirty();};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const action=e.submitter?.value||'preview';
+      if(action==='template'&&f.active.checked&&!confirm('Перевірили бланк і вільний номер? Видача діятиме для всіх наборів цієї програми після складання опублікованих тестів.'))return;
+      use(async()=>{
+        const response=await send({action,fields:t.fields,rev:t.id||'',prefix:f.prefix.value,first:+f.first.value,
+          suffix:f.suffix.value,basis:f.basis.value,active:f.active.checked,jpg});
+        if(action==='preview')return download(response,'Certificate-preview');
+        await refresh('Шаблон збережено. '+(f.active.checked?'Автовидачу ввімкнено.':'Автовидачу вимкнено.'));
+      });
+    };
+  }
+  window.DPULearn={learner,admin};
+})();

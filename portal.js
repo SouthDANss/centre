@@ -168,8 +168,18 @@
         const paid = /^(оплачено|сплачено)$/i.test(payment);
         const invoiceHref = safeHttpsUrl(item.invoiceUrl);
         const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : item.invoice || paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Рахунок ще не виставлено. До отримання рахунку не сплачуйте кошти.</span>';
-        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3>${item.dates?`<p>Навчання <strong>${shortDate(item.dates.from)} — ${shortDate(item.dates.to)}</strong></p>`:''}<div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${transfer(item)}${window.DPU_UI?.resources(item.materials)||""}</article>`;
+        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3>${item.dates?`<p>Навчання <strong>${shortDate(item.dates.from)} — ${shortDate(item.dates.to)}</strong></p>`:''}<div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${transfer(item)}${window.DPU_UI?.resources(item.materials)||""}<div data-study="${escapeHtml(item.applicationId)}"></div></article>`;
       }).join('');
+      if(window.DPULearn&&list.querySelectorAll)window.DPULearn.learner(list,user.uid,async body=>{
+        const token=await within(user.getIdToken(),12000);
+        if(!isCurrent(request,user))throw Error();
+        const response=await fetch('/api/learning',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(33000)});
+        const result=await response.json();
+        if(!isCurrent(request,user))throw Error();
+        if(!response.ok)throw Error(result.error);
+        return result;
+      });
     } catch (_) {
       if (!isCurrent(request,user)) return;
       list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
