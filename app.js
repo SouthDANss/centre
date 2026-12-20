@@ -34,6 +34,17 @@
     render();
   }
 
+  const showDate=s=>s.split('-').reverse().join('.');
+  function registration(p){
+    if(!config.googleFormUrl)return false;
+    if(!p.dates)return true;
+    return !p.dates.closed&&new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})<=p.dates.close;
+  }
+  function calendar(p){
+    const d=p.dates;
+    if(!d)return '';
+    return `<div class="course-calendar"><span>Навчання <b>${safe(showDate(d.from))} — ${safe(showDate(d.to))}</b></span><span>${d.closed?'Реєстрацію завершено <b>'+safe(showDate(d.close))+'</b>':'Реєстрація до <b>'+safe(showDate(d.close))+'</b> включно'}</span></div>`;
+  }
   function cost(p) {
     const amount = window.DPU_UI?.money(p.price);
     return amount ? '<span class="cost">'+safe(amount)+'</span>' : '';
@@ -65,7 +76,7 @@
         ${window.DPU_UI?.cover(p.cover,p.title)||""}<div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">'+safe(label("recommended","РЕКОМЕНДОВАНО"))+'</span>' : ""}</div>
         <h3>${safe(p.title)}</h3>
         <p class="card-description">${safe(p.shortDescription || p.description || "Детальна інформація про програму доступна на сторінці навчання.")}</p>
-        <div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>
+        ${calendar(p)}<div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>
         <div class="card-bottom"><button class="card-link" data-open="${safe(p.id)}">${safe(label('cardMore','Детальніше'))} <span>↗</span></button><span class="card-index">${String(index+1).padStart(2,"0")}</span></div>
       </article>`).join("");
     grid.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => openProgram(button.dataset.open)));
@@ -77,7 +88,7 @@
     state.selected = p;
     $("#modalCategory").textContent = p.category || "НАВЧАЛЬНА ПРОГРАМА";
     $("#modalTitle").textContent = p.title || "Навчальна програма";
-    $("#modalMeta").innerHTML = `<span>◷ ${safe(p.hours || "Уточнюється")}</span><span>▤ ${safe(p.format || "Уточнюється")}</span>${cost(p)}`;
+    $("#modalMeta").innerHTML = `<span>◷ ${safe(p.hours || "Уточнюється")}</span><span>▤ ${safe(p.format || "Уточнюється")}</span>${cost(p)}${calendar(p)}`;
     if($("#coursePhoto"))$("#coursePhoto").innerHTML=window.DPU_UI?.cover(p.cover,p.title)||"";
     $("#modalDescription").textContent = p.description || "Опис програми буде додано.";
     $("#modalAudience").textContent = p.audience || "Інформація уточнюється.";
@@ -85,14 +96,27 @@
     $("#modalAudienceWrap").hidden = !p.audience;
     $("#modalResultsWrap").hidden = !p.results;
     if($("#publicMaterials"))$("#publicMaterials").innerHTML=window.DPU_UI?.resources(p.materials)||"";
-    $("#modalRegister").disabled = !config.googleFormUrl;
-    $("#modalRegister").textContent = config.googleFormUrl ? label("register","Зареєструватися →") : label("closed","Реєстрація закрита");
+    $("#modalRegister").disabled = !registration(p);
+    $("#modalRegister").textContent = registration(p) ? label("register","Зареєструватися →") : label("closed","Реєстрація закрита");
     showModal("programModal");
   }
 
-  function openRegistration(program) {
+  async function openRegistration(program) {
     const p = program || state.selected;
-    if (!config.googleFormUrl || !p) return;
+    if (!p||!registration(p)) {if(p)openProgram(p.id);return;}
+    if(p.dates){
+      const button=$("#modalRegister");button.disabled=true;button.textContent='Перевіряємо набір…';
+      try{
+        const res=await fetch('/api/catalog',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+        const latest=await res.json(),fresh=latest.programs?.find(x=>x.id===p.id);
+        if(state.selected!==p||!$('#programModal').classList.contains('is-open'))return;
+        if(!res.ok||!latest.googleFormUrl||!fresh||JSON.stringify(fresh.dates)!==JSON.stringify(p.dates)||fresh.title!==p.title||fresh.price!==p.price||!registration(fresh)){
+          button.textContent='Набір змінився. Оновіть сторінку';return;
+        }
+        config.googleFormUrl=latest.googleFormUrl;config.entry=latest.entry;
+        button.disabled=false;button.textContent=label('register','Зареєструватися →');
+      }catch{button.textContent='Перевірити ще раз';button.disabled=false;return;}
+    }
     const url = new URL(config.googleFormUrl);
     if (url.origin!=="https://docs.google.com" || !url.pathname.startsWith('/forms/')) return;
     if (config.entry) url.searchParams.set(config.entry,p.title);

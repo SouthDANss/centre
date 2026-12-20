@@ -6,4 +6,5 @@ for(const file of ['oferta.html','oferta.js','contracts.js','contracts.css','ind
   copyFileSync(file,'public/'+file);
 }
 
-if(process.env.VERCEL_ENV==='preview') await import('./smoke.mjs');
+// Verify the intake editor and catalog before either preview or production receives traffic.
+if(process.env.VERCEL_ENV) await import('./smoke.mjs');

@@ -1,10 +1,11 @@
+const intake=require('../lib/intake'),payments=require('../lib/payments');
 const {editor,savePage}=require('../lib/page');
 const {randomUUID}=require('node:crypto');
 const {verifyUser,ApiError,fail}=require('../lib/identity');
 const {read,batch,append,permissions}=require('../lib/google');
-const {illustrated,headers,table,hash,text,choice,mail,link,price,packMaterials,materials,logo,colour,theme,roleFor,invoiceInfo}=require('../lib/model');
+const {sheetAmount,illustrated,headers,table,hash,text,choice,mail,link,price,packMaterials,materials,logo,colour,theme,roleFor,invoiceInfo}=require('../lib/model');
 
-const courseRange='Programs!A:N', applicantRange='Enrollments!A:R', postRange='Posts!A:H';
+const courseRange='Programs!A:O', applicantRange='Enrollments!A:S', postRange='Posts!A:H';
 const now=()=>new Date().toISOString();
 const flag=value=>String(value).toLowerCase()==='true';
 const conflict=()=>fail(409,'Запис змінився. Оновіть дані й повторіть дію.');
@@ -19,11 +20,11 @@ async function ensureCover(rows,keyCount,range){
   await batch([[range,['Cover']]]);
 }
 function toCourse(r){
-  return {...Object.fromEntries(headers.programs.map(k=>[k,r[k]])),featured:flag(r.featured),
-    cover:r.cover,materials:materials(r.materials,true),version:hash(r)};
+  return {...Object.fromEntries(headers.programs.map(k=>[k,r[k]])),price:sheetAmount(r.price),featured:flag(r.featured),
+    intake:r.intake,dates:intake.dates(r.intake),cover:r.cover,materials:materials(r.materials,true),version:hash(r)};
 }
 function toStudent(r){
-  return {id:r.ApplicationID,created:r.CreatedAt,email:r.Email,name:r.FullName,org:r.Institution,position:r.Position,phone:r.Phone,
+  return {...payments.info(r,true),id:r.ApplicationID,created:r.CreatedAt,email:r.Email,name:r.FullName,org:r.Institution,position:r.Position,phone:r.Phone,
     course:r.ProgramTitle,courseId:r.ProgramID,status:r.EnrollmentStatus,payment:r.PaymentStatus,amount:r.Amount,number:r.InvoiceNumber,
     url:r.InvoiceUrl,invoice:invoiceInfo(r.InvoiceDetails),account:r.AccountState,version:hash(r)};
 }
@@ -40,15 +41,15 @@ function admins(entries){
 }
 async function snapshot(user,role,entries){
   const [en,co,po,branding,site]=await read([applicantRange,courseRange,postRange,'Brand!A1:D2','Site!A1:C2']);
-  const courses=illustrated(co,headers.programs).filter(r=>r.id).map(toCourse);
+  const courses=intake.programs(co).filter(r=>r.id).map(toCourse);
   const current=table(site,headers.site)[0];
   const [prefs]=table(branding,headers.brand);
   const active=courses.filter(p=>p.status.toLowerCase()==='active');
   const synced=current?.SyncedPrograms===JSON.stringify(active.map(c=>[c.id,c.title]));
   return {role,email:user.email,courses,
-    applications:table(en,headers.enrollments).filter(r=>r.ApplicationID).map(toStudent).reverse(),
+    applications:payments.rows(en).filter(r=>r.ApplicationID).map(toStudent).reverse(),
     posts:illustrated(po,headers.posts).filter(r=>r.ID).map(r=>({id:r.ID,title:r.Title,body:r.Body,cover:r.cover,link:r.Link,state:r.State,created:r.Created,version:hash(r)})).reverse(),
-    brand:{...theme(prefs),invoiceTemplate:prefs?.InvoiceTemplate||'',version:hash(prefs||{})},
+    brand:{...theme(prefs),invoiceTemplate:prefs?.InvoiceTemplate||intake.defaultBank,defaultInvoice:!prefs?.InvoiceTemplate,version:hash(prefs||{})},
     admins:role==='owner'?admins(entries):[],synced,accepting:!!current?.googleFormUrl&&synced&&active.length>0};
 }
 async function mutate(user,role,entries,b){
@@ -64,7 +65,7 @@ async function mutate(user,role,entries,b){
   }
   if(b.action==='course'){
     const [co]=await read([courseRange]);
-    const all=illustrated(co,headers.programs);
+    const all=intake.programs(co);
     const old=key?select(all,'id',key,version):null;
     const title=text(b.title,220,true),id=old?.id||randomUUID();
     if(title==='Набір поки закрито'||all.some(c=>c.id!==id&&c.title.toLowerCase()===title.toLowerCase()))fail(400,'Обирайте унікальні назви програм.');
@@ -72,9 +73,14 @@ async function mutate(user,role,entries,b){
     const values=[id,title,text(b.category,100),text(b.hours,100),text(b.format,100),text(b.audience,1600),
       text(b.description,9500),text(b.shortDescription,420),text(b.results,4000),b.featured===true?'TRUE':'FALSE',
       choice(b.status,['active','hidden']),price(b.price),packMaterials(b.materials||[]),logo(b.cover??old?.cover)];
+    if(!b.intake&&!old?.intake&&values[10]==='active'&&old&&old.status==='hidden')fail(400,'Вкажіть дати нового набору.');
     await ensureCover(co,headers.programs.length,'Programs!N1');
-    if(old)await batch([['Programs!A'+old._row+':N'+old._row,values]]);
-    else await append(courseRange,values);
+    if(b.intake||old?.intake){
+      const [ids]=await read(['Enrollments!A:A']);
+      const s=intake.settings(b.intake,old?.intake,{status:values[10],price:values[11],hours:values[3],format:values[4]},ids.length+1);
+      await intake.writeCourse(co,old,values,s);
+    }else if(old)await batch([['Programs!A'+old._row+':N'+old._row,values]]);
+    else await append('Programs!A:N',values);
     return;
   }
   if(b.action==='post'){
@@ -92,12 +98,13 @@ async function mutate(user,role,entries,b){
     const [old]=table(br,headers.brand);
     if(hash(old||{})!==version)conflict();
     const values=[colour(b.primary),colour(b.accent),logo(b.logo),text(b.invoiceTemplate,3500)];
+    if(!values[3])fail(400,'Вкажіть спільні реквізити для оплати.');
     await batch([['Brand!A2:D2',values]]);
     return;
   }
   choice(b.action,['enrollment','payment','invoice','contact']);
   const [en]=await read([applicantRange]);
-  const all=table(en,headers.enrollments);
+  const all=payments.rows(en);
   const current=select(all,'ApplicationID',key,version),n=current._row;
   if(b.action==='contact'){
     const values=[text(b.name,250,true),text(b.org,350),text(b.position,250),text(b.phone,60)];
@@ -111,17 +118,24 @@ async function mutate(user,role,entries,b){
     const payment=choice(b.payment,['Оплачено','Очікує оплати','Безоплатно','Очікує рахунку']);
     if(payment==='Оплачено'&&(!current.Amount||!(current.InvoiceNumber||current.InvoiceUrl||current.InvoiceDetails)||current.PaymentStatus==='Безоплатно'))fail(400,'Спочатку виставте рахунок із сумою.');
     if(payment==='Безоплатно'&&(current.InvoiceNumber||current.InvoiceUrl||current.InvoiceDetails))fail(400,'Для цієї заявки вже виставлено рахунок.');
-    const changes=[['Enrollments!K'+n,[payment]]];
-    if(payment==='Безоплатно')changes.push(['Enrollments!L'+n,['0 грн']]);
-    await batch(changes);
+    const pending=current.PaymentStatus===payments.waiting;
+    if(payment==='Оплачено'&&(!payments.issued(current)||payments.paid(current)||current.EnrollmentStatus==='Відхилено'||!price(current.Amount,true)))fail(409,'Перевірте заявку та статус оплати.');
+    if(pending&&payment!=='Оплачено'&&payment!=='Очікує оплати')fail(409,'Спочатку перевірте надходження.');
+    if(payment==='Очікує оплати'&&!pending&&!payments.paid(current))fail(409,'Немає оплати для перегляду.');
+    if(payment==='Очікує рахунку'&&payments.issued(current))fail(409,'Рахунок вже виставлено.');
+    const event=payment==='Оплачено'?'confirm':payment==='Безоплатно'?'free':pending?'return':'reset';
+    const changes=[[10,[payment]]];
+    if(payment==='Безоплатно')changes.push([11,['0 грн']]);
+    await payments.write(en,current,user,{action:event,reason:event==='return'?text(b.reason,250,true):''},changes);
   }else{
+    if(current.PaymentStatus===payments.waiting)fail(409,'Спочатку перевірте повідомлення про оплату.');
     if(/^(Оплачено|Сплачено)$/i.test(current.PaymentStatus))fail(409,'Спочатку скасуйте позначку про оплату цього рахунку.');
     if(/^CPR-[0-9]{4}-[A-F0-9]{12}$/.test(current.InvoiceNumber))fail(409,"Рахунок за підписаною заявою не можна замінити.");
     const amount=price(b.amount,true)+' грн', number=text(b.number,100,true), url=link(b.url);
-    const details=text(b.details,3500);
+    const details=text(b.details,4500);
     if(!url&&!details)fail(400,'Додайте реквізити для друку або посилання на готовий рахунок.');
     const invoice=details?JSON.stringify({date:now(),payer:text(b.payer,300,true),details}):'';
-    await batch([['Enrollments!K'+n+':N'+n,['Очікує оплати',amount,number,url]],['Enrollments!R'+n,[invoice]]]);
+    await payments.write(en,current,user,{action:'invoice',number,amount},[[10,['Очікує оплати',amount,number,url]],[17,[invoice]]]);
   }
 }
 module.exports=async function admin(req,res){

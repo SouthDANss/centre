@@ -26,3 +26,7 @@ section[id]{scroll-margin-top:88px}.nav-login{color:var(--navy);border-bottom:2p
 @media(min-width:681px) and (max-width:1030px){#mainNav{gap:16px}#mainNav .nav-cta{display:none}.header-inner .brand-copy small{display:none}#mainNav>a{font-size:10px}}
 @media(min-width:681px) and (max-width:825px){#mainNav>a[href="#about"],#mainNav>a[href="#how"]{display:none}}
 @media(max-width:760px){.intake-closed{padding:26px 22px;gap:17px;align-items:start;flex-direction:column}.intake-closed h3{font-size:19px}}
+
+.course-calendar{display:grid;gap:5px;background:#f2f6fa;border-left:3px solid var(--accent,#d6ae58);padding:11px 13px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.45;color:#203c65;margin:0 0 14px}
+#modalMeta .course-calendar{flex-basis:100%;margin:6px 0 0}
+#modalMeta .course-calendar span{background:transparent;padding:0;font-weight:400;display:block}

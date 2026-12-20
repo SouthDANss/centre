@@ -30,6 +30,7 @@
     const style=/^(зараховано|сплачено|оплачено|активна|опубліковано|безоплатно)$/i.test(s)?'good':s==='Відхилено'?'bad':s==='На розгляді'?'pending':'';
     return `<span class="tag ${style}">${h(s||'—')}</span>`;
   }
+  const short=s=>s?.split('-').reverse().join('.')||'—';
   const paid=a=>/^(оплачено|сплачено)$/i.test(a.payment);
   const isFree=a=>/^(безоплатно|не потребує оплати)$/i.test(a.payment);
   const byId=(arr,id)=>arr.find(a=>a.id===id);
@@ -161,11 +162,11 @@
     if(section==='brand')return settings();
     if(section==='roles')return access();
     const apps=section==='apps',courses=section==='courses';
-    const states=apps?['На розгляді','Зараховано','Відхилено']:courses?[['active','Активні'],['hidden','Приховані']]:[['published','Опубліковані'],['draft','Чернетки']];
+    const states=apps?['На розгляді','Зараховано','Відхилено']:courses?[['active','Активні'],['closed','Реєстрацію завершено'],['hidden','Приховані']]:[['published','Опубліковані'],['draft','Чернетки']];
     const choices=Array.from(new Set(data.applications.map(a=>a.course))).sort((a,b)=>a.localeCompare(b,'uk'));
     const payments=Array.from(new Set(data.applications.map(a=>a.payment).filter(Boolean)));
     view.innerHTML=(courses?`<p class="note">${!data.synced?'Список програм у Google Формі оновлюється. Натисніть «Оновити» за хвилину.':data.accepting?'Google Форма приймає заявки.':'Реєстрацію закрито. Для відкриття набору опублікуйте програму й перевірте, чи доступна форма.'}</p>`:'')+
-      (apps?'<div class="stats" id="stats"></div>':'')+
+      (apps?'<div class="stats" id="stats"></div><div id="reviewQueue"></div>':'')+
       `<div class="box"><div class="filters"><input type="search" id="search" value="${h(query)}" aria-label="Пошук" placeholder="${apps||section==='people'?'ПІБ, пошта, програма, номер…':'Пошук за назвою…'}">
       ${section==='people'?'':`<select id="filter" aria-label="Статус">${options([['','Усі статуси'],...states],filter)}</select>`}
       ${apps?`<select id="pay" aria-label="Оплата">${options([['','Усі оплати'],...payments],pay)}</select><select id="courseFilter" aria-label="Навчальна програма">${options([['','Усі програми'],...choices],courseFilter)}</select>`:''}
@@ -185,9 +186,11 @@
     let list,show;
     if(section==='apps'){
       $('#stats').innerHTML=['','На розгляді','Зараховано','Відхилено'].map(s=>`<button data-act="filter" data-id="${s}" class="${filter===s?'current':''}">${s||'Усього заявок'}<b>${s?apps.filter(a=>a.status===s).length:apps.length}</b></button>`).join('');
+      const reviews=apps.filter(a=>a.payment==='На перевірці').length;
+      $('#reviewQueue').innerHTML=reviews?`<div class="review-line"><b>Платежі для перевірки · ${reviews}</b>${button(pay==='На перевірці'?'Показати всі заявки':'Переглянути платежі','reviews')}</div>`:'';
       list=apps.filter(a=>matchApp(a)&&(!filter||a.status===filter)&&(!pay||a.payment===pay)&&(!courseFilter||a.course===courseFilter));
       show=a=>`<div class="row app"><div>${button(h(a.name||a.email),'show',a.id,'link')}<small>${h(a.email)}</small></div><div>${h(a.course)}<small>${h(date(a.created))}</small></div>
-        <div>${status(a.status)}<small>${h(a.payment)} ${h(a.amount)}</small></div><div class="actions">${a.status==='На розгляді'?button('Зарахувати','approve',a.id,'primary'):''}${button('Заявка й рахунок','show',a.id)}</div></div>`;
+        <div>${status(a.status)}<small>${a.payment==='На перевірці'?'<b class="review-tag">На перевірці</b>':h(a.payment)} ${h(a.amount)}</small></div><div class="actions">${a.status==='На розгляді'?button('Зарахувати','approve',a.id,'primary'):''}${button('Заявка й рахунок','show',a.id)}</div></div>`;
     }else if(section==='people'){
       const groups=new Map();
       for(const a of apps){const k=a.email.toLowerCase()||a.id;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a);}
@@ -195,7 +198,7 @@
       show=group=>{const a=group[0];return `<div class="row"><div><b>${h(a.name)}</b> · ${h(a.email)}<small>${h([a.org,a.phone].filter(Boolean).join(' · '))}</small><small>Заявок — ${group.length} · Зараховано — ${group.filter(x=>x.status==='Зараховано').length}</small></div>${button('Картка слухача','person',a.id)}</div>`;};
     }else if(section==='courses'){
       list=data.courses.filter(c=>matches(c.title,c.category,c.format)&&(!filter||c.status.toLowerCase()===filter));
-      show=c=>`<div class="row"><div>${status(c.status.toLowerCase()==='active'?'Активна':'Прихована')} <b>${h(c.title)}</b><small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div>${button('Редагувати','course',c.id)}</div>`;
+      show=c=>`<div class="row"><div>${status(c.status==='hidden'?'Прихована':c.dates?.closed?'Реєстрацію завершено':'Активна')} <b>${h(c.title)}</b>${c.dates?`<small>Реєстрація до ${short(c.dates.close)} включно · навчання ${short(c.dates.from)} — ${short(c.dates.to)}${c.intake.self?' · автоматичні заяви':''}</small>`:''}<small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div>${button('Редагувати','course',c.id)}</div>`;
     }else{
       list=data.posts.filter(p=>matches(p.title,p.body)&&(!filter||p.state===filter));
       show=p=>`<div class="row"><div>${status(p.state==='published'?'Опубліковано':'Чернетка')} <b>${h(p.title)}</b><small>${h(date(p.created))} · ${h(p.body.slice(0,150))}</small></div>${button('Редагувати','post',p.id)}</div>`;
@@ -213,6 +216,14 @@
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
   }
+  function paymentLog(a){
+    const r=a.report;
+    const labels={report:'Слухач повідомив про оплату',return:'Потрібне уточнення',confirm:'Надходження підтверджено',reset:'Статус оновлено',invoice:'Рахунок виставлено',free:'Безоплатно'};
+    return (r?`<div class="sub"><b>Повідомлення слухача</b>
+      <span>Дата оплати — ${short(r.paidOn)}${r.reference?' · № операції '+h(r.reference):''}</span>
+      <small>Повідомлено ${h(date(r.at))}. Звірте номер, суму й платника з випискою перед підтвердженням.</small></div>`:'')+
+      (a.paymentEvents?.length?`<details class="trace"><summary>Історія оплати</summary>${a.paymentEvents.slice().reverse().map(x=>`<p>${h(labels[x.action])} · ${h(date(x.at))}<small>${h(x.by)} · № ${h(x.number)} · ${h(x.amount)} ${h(x.reason||'')}</small></p>`).join('')}</details>`:'');
+  }
   function show(a){
     const yes=a.status==='Зараховано',no=a.status==='Відхилено';
     const issued=a.number||a.url||a.invoice;
@@ -223,8 +234,12 @@
       <small>Зарахування відкриває навчальні матеріали незалежно від статусу оплати.</small></div>
       <div class="stack"><div class="line"><h3>Рахунок та оплата</h3>${status(a.payment)}</div>
       <div>${a.number?'№ '+h(a.number)+' · ':''}<b>${h(a.amount||money(courseOf(a)?.price)||'Сума не вказана')}</b> ${external(a.url,'Відкрити рахунок')}${bill(a)}</div>
-      <div class="actions">${paid(a)?button('Скасувати позначку про оплату','unpay',a.id):button(issued?'Змінити рахунок':'Виставити рахунок','invoice',a.id,'primary')+
-        (issued&&!isFree(a)?button('Підтвердити оплату','pay',a.id):!issued&&!isFree(a)?button('Безоплатне навчання','free',a.id):'')}</div></div></div>`);
+      ${paymentLog(a)}
+      <div class="actions">${paid(a)?button('Скасувати позначку про оплату','unpay',a.id):
+        (issued&&!isFree(a)&&!no?button('Підтвердити надходження','pay',a.id,'primary'):'')+
+        (a.payment==='На перевірці'?button('Повернути на уточнення','return',a.id):
+          (/^CPR-/.test(a.number)?'':button(issued?'Змінити рахунок':'Виставити рахунок','invoice',a.id))+
+          (!issued&&!isFree(a)?button('Безоплатне навчання','free',a.id):''))}</div></div></div>`);
   }
   function person(a){
     const group=data.applications.filter(x=>a.email?x.email.toLowerCase()===a.email.toLowerCase():x.id===a.id);
@@ -238,10 +253,14 @@
   }
   function invoice(a){
     const amount=(a.amount||courseOf(a)?.price||'').replace(/\s*(грн\.?|₴)$/i,'').replace(',','.').replace(/\s/g,'');
+    const s=courseOf(a)?.intake;
+    const purpose=(s?.purpose||'За підвищення кваліфікації, {ПІБ}, заявка {номер}').replace(/\{(номер|ПІБ|програма)\}/g,(_,k)=>({'номер':a.id,'ПІБ':a.name,'програма':a.course}[k]));
+    const bank=s?.details||data.brand.invoiceTemplate||'';
+    const common=bank?bank+'\nПризначення платежу – '+purpose:'';
     modal('Виставити рахунок',`<div><h3>${h(a.name)}</h3><p>${h(a.course)}</p></div>
-      <div class="pair">${field('number','Номер рахунку',a.number,100,'required')}${field('amount','Сума, грн',amount,12,'type="number" step="0.01" min="0.01" required')}</div>
+      <div class="pair">${field('number','Номер рахунку',a.number||a.id,100,'required')}${field('amount','Сума, грн',amount,12,'type="number" step="0.01" min="0.01" required')}</div>
       ${field('payer','Платник',a.invoice?.payer||a.name,300)}
-      ${area('details','Реквізити та призначення платежу для друку',a.invoice?.details??(a.url?'':data.brand.invoiceTemplate),3500,false,6)}
+      ${area('details','Реквізити та призначення платежу для друку',a.invoice?.details??(a.url?'':common),4500,false,6)}
       ${field('url','Посилання на готовий рахунок',a.url,2000,'type="url" placeholder="https://"')}
       <p class="note">Укажіть реквізити для друку або посилання на документ з доступом для цього слухача. Після збереження рахунок з’явиться в його кабінеті зі статусом «Очікує оплати».</p>${save('Виставити рахунок')}`,
       v=>{if(confirm('Виставити рахунок № '+v.number+' на '+money(v.amount)+' для '+a.email+'?'))sync({...v,action:'invoice',...ref(a)});});
@@ -288,11 +307,42 @@
     }catch{notice('Перевірте файл. Для обкладинки доступні PNG, JPEG та WebP до 8 МБ.',true);}
     finally{panel.inert=false;}
   };
+  function schedule(v){
+    const s=v.intake||{};
+    const dayField=(k,label)=>field(k,label,s[k],10,'type="date"');
+    return `<div class="sub intake">
+      <h3>Набір на навчання</h3>
+      <div class="pair">${dayField('close','Реєстрація до (включно)')}${dayField('due','Сплатити до (необов’язково)')}</div>
+      <div class="pair">${dayField('from','Початок навчання')}${dayField('to','Завершення навчання')}</div>
+      <small>Реєстрація діє до кінця вказаного дня за Києвом. Для автоматичного закриття набір оновлюється щохвилини в Google Таблиці. Без окремого строку оплатити можна до дня перед початком занять включно.</small>
+      ${v.intake?`<label class="check"><input type="checkbox" name="newIntake">Новий набір лише для наступних заявок</label><small>Для виправлення дат поточного набору залиште позначку порожньою. Підписані документи зберігаються без змін.</small>`:
+        v.id?`<label class="check"><input type="checkbox" name="includePending">Додати також наявні заявки цієї програми без рахунку</label>`:''}
+      <div id="paidSetup">
+        <label class="check"><input type="checkbox" name="self" ${s.self!==false?'checked':''}>Автоматично готувати заяви для фізичних осіб</label>
+        <div class="stack" id="batchTerms">
+          <small>Заповніть один раз для всіх слухачів. Поки оферта в проєкті, кабінет відкриває лише попередню заяву.</small>
+          ${field('location','Місце або спосіб доступу',s.location,400)}
+          ${area('conditions','Умови участі та успішного завершення',s.conditions,1200,false,2)}
+          ${field('certificate','Документ про навчання та строк видачі',s.certificate,350)}
+          <div class="rule"><h3>Рахунок для набору</h3><p id="invoiceHint"></p></div>
+          <details ${s.details||s.purpose||!data.brand.invoiceTemplate?'open':''}><summary>Переглянути або змінити реквізити</summary>
+          <div class="stack">
+          ${data.brand.invoiceTemplate?`<div><small>Спільні реквізити з розділу «Оформлення»</small><p class="bank-copy">${h(data.brand.invoiceTemplate)}</p></div>`:''}
+          ${area('details','Інші реквізити тільки для цього набору',s.details,3000,false,4)}
+          <small>Порожнє поле означає, що діє спільний шаблон. Номер рахунку, ПІБ і сума додаються автоматично.</small>
+          ${area('purpose','Призначення платежу',s.purpose,300,false,2)}
+          <small>Типовий текст — «За підвищення кваліфікації, {ПІБ}, заявка {номер}». Можна використати також {програма}.</small>
+          </div></details>
+        </div>
+      </div>
+    </div>`;
+  }
   function course(c){
     const v=c||{};
     modal(c?'Редагувати програму':'Нова програма',`${coverInput(c)}${field('title','Назва програми',v.title,220,'required')}
       <div class="pair">${field('price','Вартість, грн',v.price?.replace(',','.'),12,'type="number" step="0.01" min="0" placeholder="0 — безоплатно"')}${field('hours','Тривалість',v.hours,100,'placeholder="30 годин · 1 кредит ЄКТС"')}</div>
       <div class="pair">${field('category','Категорія',v.category,100)}${field('format','Формат навчання',v.format,100,'list="formats"')}</div>
+      ${schedule(v)}
       <datalist id="formats"><option>Дистанційна</option><option>Очна</option><option>Змішана</option></datalist>
       ${area('shortDescription','Короткий опис для каталогу',v.shortDescription,420)}
       ${area('description','Про програму',v.description,9500,false,5)}
@@ -300,7 +350,7 @@
       ${area('results','Результати навчання',v.results,4000)}
       <div class="rule stack"><h3>Матеріали програми</h3><p>Зараховані слухачі матимуть доступ до матеріалів і після закриття набору. Зовнішні сервіси мають власні налаштування доступу.</p>
       <div><div id="modules">${(v.materials||[]).map(moduleHTML).join('')}</div>${button('＋ Додати матеріал','module')}</div></div>
-      <div class="rule stack">${select('status','Публікація',[['hidden','Прихована · набір закрито'],['active','На сайті · відкрити набір']],v.status?.toLowerCase())}
+      <div class="rule stack">${select('status','Публікація',[['hidden','Прихована · набір закрито'],['active','На сайті · відкрити набір']],v.status==='closed'?'active':v.status?.toLowerCase())}
       <label class="check"><input type="checkbox" name="featured" ${v.featured?'checked':''}>Показати позначку «Рекомендовано»</label></div>${save('Зберегти програму')}`,
       (fields,form)=>{
         const list=Array.from(form.querySelectorAll('.module')).map(el=>{
@@ -309,9 +359,28 @@
         });
         for(const k of ['kind','access','caption','url','text'])delete fields[k];
         if(fields.status==='active'&&(!c||c.status!=='active'||c.title!==fields.title||list.some(i=>i.access==='public'))&&!confirm('Опублікувати програму в каталозі й формі реєстрації? Усі відвідувачі побачать відкриті матеріали.'))return;
+        const values={};
+        for(const k of ['close','from','to','due','location','conditions','certificate','details','purpose','self','newIntake','includePending']){
+          values[k]=['self','newIntake','includePending'].includes(k)?fields[k]==='on':fields[k];delete fields[k];
+        }
+        if(values.close||values.from||values.to||values.due||c?.intake)fields.intake=values;
         sync({...fields,action:'course',...ref(c),featured:fields.featured==='on',materials:list});
       });
     panel.querySelectorAll('.module').forEach(toggleModule);
+    const form=panel.querySelector('form'),els=form.elements;
+    const refresh=()=>{
+      const set=!!(v.intake||els.close.value||els.from.value||els.to.value||els.due.value||
+        (els.status.value==='active'&&(!c||v.status==='hidden')));
+      const payable=Number(els.price.value)>0;
+      const auto=payable&&els.self.checked;
+      for(const k of ['close','from','to'])els[k].required=set;
+      $('#paidSetup').hidden=!payable;
+      $('#batchTerms').hidden=!auto;
+      for(const k of ['location','conditions','certificate','hours','format'])els[k].required=auto&&set;
+      const own=els.details.value.trim();
+      $('#invoiceHint').textContent=own?'Використовуються окремі реквізити цього набору.':data.brand.invoiceTemplate?'Діє спільний шаблон з розділу «Оформлення».':'Заповніть реквізити нижче або спочатку збережіть спільний шаблон у розділі «Оформлення».';
+    };
+    form.oninput=refresh;refresh();
   }
   function post(p){
     modal(p?'Редагувати оголошення':'Нове оголошення',coverInput(p)+field('title','Заголовок',p?.title,170,'required')+
@@ -352,8 +421,8 @@
       <small>Світлі основні кольори затемнюються під білим текстом.</small>
       <label>Емблема сайту<input type="file" id="logo" accept="image/png,image/jpeg,image/webp"></label>
       <div class="actions">${button('Стандартна емблема','resetLogo')}${button('Кольори ДПУ','resetColours')}</div>
-      <div class="rule stack"><h3>Рахунки</h3>${area('invoiceTemplate','Шаблон реквізитів і призначення платежу',b.invoiceTemplate,3500,false,6)}
-      <small>Реквізити підставляються в нові рахунки. Перед виставленням їх можна змінити окремо для кожного платника.</small></div>
+      <div class="rule stack"><h3>Рахунки</h3>${b.defaultInvoice?'<p class="note">Підставлено реквізити ДПУ для курсів підвищення кваліфікації. Перед першим виставленням рахунку звірте їх із бухгалтерією.</p>':''}${area('invoiceTemplate','Спільні реквізити для всіх програм',b.invoiceTemplate,3500,false,6)}
+      <small>Вкажіть отримувача, ЄДРПОУ, IBAN і банк один раз. Сайт додасть ПІБ, номер, суму та призначення платежу. Для окремого набору можна задати інші реквізити. Виданий рахунок не зміниться.</small></div>
       <div><button class="primary">Зберегти налаштування</button></div></form>`;
     const form=$('#settings');
     form.oninput=preview;preview();
@@ -384,11 +453,17 @@
     const a=byId(data.applications,id),el=b.closest('.module');
     switch(act){
       case 'clear':resetFilters();render();break;
+      case 'reviews':{const all=pay==='На перевірці';resetFilters();if(!all)pay='На перевірці';render();break;}
       case 'filter':filter=id;page=0;$('#filter').value=id;rows();break;
       case 'prev':case 'next':page+=act==='next'?1:-1;rows();$('#search').scrollIntoView({block:'center'});break;
       case 'show':show(a);break;
       case 'person':person(a);break;
       case 'contact':contact(a);break;
+      case 'return':
+        modal('Уточнення платежу',`<p>${h(a.name)} · ${h(a.amount)} · № ${h(a.number)}</p>`+
+          area('reason','Повідомлення слухачу','',250,true,3)+
+          '<small>Повідомлення з’явиться в кабінеті. Слухач зможе повторно повідомити про здійснений переказ.</small>'+save('Повернути на уточнення'),
+          v=>sync({...ref(a),action:'payment',payment:'Очікує оплати',reason:v.reason}));break;
       case 'invoice':invoice(a);break;
       case 'approve':case 'reject':case 'reopen':case 'pay':case 'unpay':case 'free':change(a,act);break;
       case 'course':course(byId(data.courses,id));break;

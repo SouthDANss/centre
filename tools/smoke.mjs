@@ -40,6 +40,12 @@ async function browser(path){
       else layout.draft=clean;
       return Response.json({ok:true,version:'v2'});
     }
+    if(body.action==='course'){
+      const {close,from,to}=body.intake;
+      const item={...body,id:'mock-program',version:'1',dates:{close,from,to,closed:false}};
+      snapshot.courses=[item];
+      config.programs=[item,{...item,id:'closed',dates:{close:'2025-11-05',from:'2025-11-10',to:'2025-11-12',closed:true}}];
+    }
     if(body.action==='enrollment')app.status=body.status;
     if(body.action==='invoice')Object.assign(app,{number:body.number,invoice:{payer:body.payer,details:body.details,date:'2026-12-18'},amount:body.amount});
     return Response.json({ok:true});
@@ -69,8 +75,21 @@ await click('[data-section=people]');await click('[data-act=person]');await clic
 fill('[name=org]','Установа');await click('#panel .bottom .primary');assert.equal(writes.at(-1).org,'Установа');
 await click('[data-section=courses]');await click('[data-act=course]');
 fill('[name=title]','Тестовий курс');fill('[name=price]','430');fill('[name=hours]','15 годин');
+const fields={close:'2032-02-15',from:'2032-02-20',to:'2032-02-23'};
+for(const [name,value] of Object.entries(fields))fill('#panel [name='+name+']',value);
+fill('#panel [name=format]','Дистанційна');
+fill('#panel [name=location]','У кабінеті');
+fill('#panel [name=conditions]','Тест');
+fill('#panel [name=certificate]','Після завершення');
+fill('#panel [name=status]','active');
 await click('[data-act=module]');fill('[name=caption]','Лекція');fill('[name=url]','https://youtu.be/ABCDEFGHIJK');
 await click('#panel .bottom .primary');assert.equal(writes.at(-1).materials[0].access,'enrolled');
+await click('#rows [data-act=course]');
+for(const [name,value] of Object.entries(fields)){
+  assert.equal(writes.at(-1).intake[name],value);
+  assert.equal($('#panel [name='+name+']').value,value);
+}
+await click('#panel [data-close]');
 await click('[data-section=posts]');await click('[data-act=post]');fill('[name=title]','Назва');fill('[name=body]','Опис');
 await click('#panel .bottom .primary');assert.equal(writes.at(-1).state,'draft');
 await click('[data-section=brand]');fill('[name=primary]','#bb867a');await click('#settings .primary');assert.equal(writes.at(-1).primary,'#bb867a');
@@ -88,6 +107,14 @@ const home=await browser('index');
 assert.match(home.$('h1').textContent,/Нове гасло/);
 assert.equal(home.$('.story p').textContent,'<b>Текст</b>');assert.equal(home.$('.story p').children.length,0);
 assert.match(home.$('#mainNav').textContent,/Розклад занять/);
+const calendars=home.w.document.querySelectorAll('.program-card .course-calendar');
+assert.equal(calendars.length,2);
+assert.match(calendars[0].textContent,/20.02.2032 — 23.02.2032/);
+assert.ok(calendars[0].textContent.includes('15.02.2032'));
+assert.ok(calendars[1].textContent.includes('05.11.2025'));
+await home.click('[data-open="closed"]');
+assert.equal(home.$('#modalRegister').disabled,true);
+assert.ok(home.$('#modalMeta').textContent.includes('05.11.2025'));
 home.w.close();
 const portal=await browser('portal');
 portal.fill('#email',snapshot.email);portal.fill('#password','mock-pass');await portal.click('#signInButton');

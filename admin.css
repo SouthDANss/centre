@@ -24,3 +24,14 @@ body:has(dialog[open]){overflow:hidden}dialog{max-width:none;width:min(730px,96v
 .studio{display:grid;gap:18px}.studio-bar{position:sticky;top:8px;z-index:3;padding:15px 20px;box-shadow:0 5px 20px #152b4811}.studio-bar .actions{margin-bottom:9px}.studio-body{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}#sections{display:grid;padding:10px;gap:3px;position:sticky;top:154px;max-height:calc(100dvh - 175px);overflow:auto}#sections button{justify-content:flex-start;text-align:left;border:none;display:block;overflow-wrap:anywhere;padding:10px 12px}#sections>small{padding:10px 12px;letter-spacing:.08em;font-size:10px}#sections .selected{background:var(--navy);color:white}#sections .selected small{color:var(--highlight)}.studio h2{font-size:20px}.thumbnail{max-width:165px;max-height:120px;object-fit:contain}.studio .preview{width:96vw;height:95dvh;max-height:95dvh;background:var(--wash)}.preview iframe{display:block;width:100%;height:calc(100% - 80px);border:0;margin:auto;background:white}.preview iframe.narrow{max-width:390px}.studio #properties{scroll-margin-top:180px}#desk .studio .actions button{font-size:12px;padding:10px}
 @media(max-width:1130px){.studio-body{display:block}#sections{position:static;display:flex;flex-wrap:wrap;margin-bottom:14px}#sections>small{display:none}#sections button{font-size:12px;padding:8px}}
 @media(max-width:600px){.studio-bar{padding:10px;top:0}.studio .actions{gap:5px}#desk .studio .actions button{padding:8px;font-size:11px}.studio #sections{max-height:250px}.studio #properties{padding:13px}.studio .module{padding:10px}.preview .cap{flex-wrap:wrap}.preview iframe{height:calc(100% - 120px)}}
+
+.intake{gap:15px;padding:20px;background:#f3f6fa;border:1px solid #dce4ef}
+.intake label,.intake .pair,.intake .stack,.intake details,.intake div{min-width:0}
+.intake p,.intake small,.trace p{line-height:1.55;overflow-wrap:anywhere}
+.intake p{font-size:14px}.intake .check{line-height:1.45}.intake .check input{flex:none}
+.intake #batchTerms,.intake details .stack{margin-top:15px;gap:13px}
+.intake summary,.trace summary{cursor:pointer;font-weight:650;font-size:14px;color:var(--navy)}
+.intake input[type=date]{min-width:0;max-width:100%;line-height:1.4}
+.bank-copy{white-space:pre-wrap;background:white;padding:14px;border-radius:9px}
+.review-line{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;background:#fff6da;padding:14px 18px;border-radius:12px;margin:0 0 16px}
+.review-tag{color:#895409}.trace p{font-size:14px;padding:10px 0;border-bottom:1px solid var(--line)}

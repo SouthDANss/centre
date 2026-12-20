@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import contracts from '../api/contracts.js';
+import intake from '../lib/intake.js';
+import early from '../lib/early-start.js';
 import admin from '../api/admin.js';
 import portal from '../api/portal.js';
 import catalog from '../api/catalog.js';
@@ -26,6 +29,8 @@ function setup(t){
   delete process.env.VERCEL;delete process.env.VERCEL_ENV;
   Object.assign(process.env,{NODE_ENV:'test',FIREBASE_WEB_API_KEY:'fake',DPU_OWNER_EMAIL:owner,DPU_SHEET_ID:id,
     TEST_OIDC:token({iss:'https://oidc.vercel.com/southdanss-projects',sub:'owner:southdanss-projects:project:centre:environment:production'})});
+  const locks=new Set();
+  const tabs={Enrollments:1,Programs:2};
   const original=global.fetch;let writes=0;
   t.after(()=>{global.fetch=original;process.env=env;});
   const addr=s=>{
@@ -52,7 +57,37 @@ function setup(t){
         return {values};
       })});
     }
+    if(u.searchParams.has('fields')){
+      assert.equal(o.headers.Authorization,'Bearer read');
+      return Response.json({properties:{locale:'uk_UA',timeZone:'Europe/Kyiv',autoRecalc:'ON_CHANGE'},sheets:Object.entries(tabs).map(([title,sheetId])=>({properties:{title,sheetId}}))});
+    }
     assert.equal(o.headers.Authorization,'Bearer edit');writes++;
+    if(body.requests){
+      for(const r of body.requests){
+        if(r.updateSpreadsheetProperties){assert.equal(r.updateSpreadsheetProperties.properties.autoRecalc,'MINUTE');continue;}
+        if(r.addNamedRange){
+          const k=r.addNamedRange.namedRange.namedRangeId;
+          if(locks.has(k))throw Error('Duplicate transaction');locks.add(k);continue;
+        }
+        if(r.addSheet){const {title,sheetId}=r.addSheet.properties;tabs[title]=sheetId;db[title]=[];continue;}
+        const v=r.updateCells||r.appendCells;
+        const sid=v.start?.sheetId??v.sheetId;
+        const tab=db[Object.keys(tabs).find(k=>tabs[k]===sid)];
+        const row=v.start?.rowIndex??tab.length;
+        tab[row]??=[];
+        for(const [j,c] of v.rows[0].values.entries()){
+          const cell=c.userEnteredValue;
+          let value=cell.stringValue;
+          if(cell.formulaValue){
+            const spec=/^=IF\(NOW\(\)\*86400<(\d+);"active";"closed"\)$/.exec(cell.formulaValue);
+            assert.ok(spec,cell.formulaValue);
+            value=Number(spec[1])>intake.cutoff(early.day(Date.now()),'Europe/Kyiv')-1?'active':'closed';
+          }
+          tab[row][(v.start?.columnIndex||0)+j]=value;
+        }
+      }
+      return Response.json({spreadsheetId:id});
+    }
     if(u.pathname.endsWith(':append')){
       assert.equal(u.searchParams.get('valueInputOption'),'RAW');
       const path=decodeURIComponent(u.pathname.split('/').at(-1).slice(0,-7));
@@ -169,4 +204,94 @@ test('Вбудовані медіа з дозволених сервісів і 
   const window={};vm.runInNewContext(fs.readFileSync(new URL('../shared.js',import.meta.url),'utf8'),{window,document:{addEventListener(){}},URL});
   const html=window.DPU_UI.resources([{kind:'text',title:'<svg>',text:'<script>bad</script>'},{kind:'video',title:'X',url:'https://youtu.be/ABCDEFGHIJK'},{kind:'test',title:'Y',url:'https://docs.google.com/forms/d/e/demo/viewform'},{kind:'video',title:'Z',url:'https://evil.example/watch?v=ABCDEFGHIJK'}]);
   assert.match(html,/youtube-nocookie\.com/);assert.match(html,/embedded=true/);assert.doesNotMatch(html,/<script>|<svg>|src="https:\/\/evil/);
+});
+
+test('Повідомлення слухача не є підтвердженням банку. Повтор, підміна та зміна виставленого рахунку блокуються',async t=>{
+  const {call,mutate,db}=setup(t);
+  const app=async()=> (await call()).body.applications.find(a=>a.id==='A1');
+  const change=async(action,p)=>mutate({action,id:'A1',version:(await app()).version,...p});
+  const view=async()=> (await call(portal,learner)).body.enrollments[0];
+  const form={action:'report',id:'A1',paidOn:early.day(Date.now()),confirm:true,reference:'TEST-500'};
+  assert.equal((await call(portal,learner,form)).code,409);
+  await change('invoice',{number:'2026-01',amount:'3500',payer:'Платник',details:'Спільні реквізити'});
+  const {paymentKey,canReport}=await view();assert.equal(canReport,true);
+  const body={...form,paymentKey};
+  assert.equal((await call(portal,'else@example.org',body)).code,404);
+  assert.equal((await call(portal,learner,{...body,action:'payment',payment:'Оплачено'})).code,400);
+  assert.equal((await call(portal,learner,{...body,paidOn:'2099-12-31'})).code,400);
+  assert.equal((await call(portal,learner,{...body,amount:'1',payment:'Оплачено'})).code,200);
+  assert.equal((await call(portal,learner,body)).code,409);
+  assert.equal((await app()).payment,'На перевірці');
+  assert.equal((await app()).report.reference,'TEST-500');
+  assert.equal((await view()).canReport,false);
+  assert.equal((await view()).amount,'3500 грн');
+  assert.equal((await call(admin,owner,{action:'invoice',id:'A1',version:(await app()).version})).code,409);
+  assert.equal((await call(admin,learner,{action:'payment',payment:'Оплачено'})).code,403);
+  await change('payment',{payment:'Очікує оплати',reason:'Перевірте номер операції'});
+  assert.equal((await view()).lastPayment.reason,'Перевірте номер операції');
+  assert.equal((await call(portal,learner,body)).code,409);
+  assert.equal((await call(portal,learner,{...body,paymentKey:(await view()).paymentKey})).code,200);
+  await change('payment',{payment:'Оплачено'});
+  assert.equal((await view()).paymentStatus,'Оплачено');
+  assert.equal((await view()).enrollmentStatus,'На розгляді');
+  assert.equal((await view()).canReport,false);
+  assert.equal((await app()).paymentEvents.length,5);
+  assert.equal((await call(portal,learner,body)).code,409);
+  assert.doesNotMatch(JSON.stringify(await view()),/owner@example/);
+  assert.doesNotMatch(JSON.stringify((await call(portal,'else@example.org')).body),/TEST-500/);
+  assert.equal(db.Enrollments[0][18],'DPU_PaymentEvents');
+});
+test('Дати, спільний шаблон і автоматичне формування персональних заяв без дублювання',async t=>{
+  const {call,mutate,db}=setup(t);
+  process.env.DPU_CONTRACT_SECRET='test-only-never-used-for-delivery'.repeat(2);
+  const date=n=>new Date(Date.parse(early.day(Date.now()))+n*86400000).toISOString().slice(0,10);
+  const config={title:'Моя програма',hours:'15 годин',format:'Дистанційна',price:'3 500',status:'active',action:'course',intake:{
+    close:date(3),from:date(6),to:date(9),self:true,location:'Доступ у кабінеті',certificate:'Сертифікат після тесту',conditions:'Підсумковий тест',includePending:true}};
+  const list=async()=> (await call(contracts,learner,{action:'list'})).body.docs;
+  const edit=async data=>{const c=(await call()).body.courses[0];await mutate({...config,id:c.id,version:c.version,intake:{...config.intake,...data}});};
+  assert.equal((await call(admin,owner,{...config,intake:{...config.intake,close:date(6)}})).code,400);
+  assert.match((await call()).body.brand.invoiceTemplate,/IBAN UA[0-9]{27}/);
+  await mutate({action:'brand',primary:'#441122',accent:'#36aa77',invoiceTemplate:'Спільні реквізити',version:(await call()).body.brand.version});
+  await mutate(config);
+  const first=(await call()).body.courses[0];
+  assert.equal(first.intake.due,date(5));
+  assert.equal(first.intake.firstRow,2);
+  const [a,b]=db.Enrollments.slice(1);
+  for(const row of [a,b]){row[1]=intake.cutoff(date(0),'Europe/Kyiv')/86400-.1;row[16]=first.id;}
+  b[1]=first.intake.cutoff/86400;
+  assert.equal((await call(contracts,'else@example.org',{action:'list'})).body.docs.length,0);
+  const pub=(await call(catalog)).body.programs[0];
+  assert.equal(pub.dates.from,date(6));
+  assert.doesNotMatch(JSON.stringify(pub),/Спільні реквізити|Сертифікат після тесту/);
+  const d=(await list())[0];
+  assert.ok(d.automatic&&d.draft&&d.early);
+  assert.equal(d.terms.from,config.intake.from);
+  assert.equal(d.terms.details,'');
+  assert.equal(db.DPU_Contracts,undefined);
+  const pref={id:d.id,action:'preference',individual:true,early:true,policy:d.timing.policy,termsHash:d.termsHash};
+  assert.equal((await call(contracts,learner,pref)).code,200);
+  assert.equal((await list())[0].preference.status,'requested');
+  assert.equal(a[12],'');
+  const my={ApplicationID:'A1',FullName:'Ім’я',ProgramID:first.id,_row:2,createdSerial:a[1]};
+  assert.equal(intake.options(my,first,'спільні').details,'спільні');
+  assert.equal(intake.options(my,first,'').details,intake.defaultBank);
+  await edit({details:'Окремий рахунок',from:date(7),purpose:'Курс {програма} {номер} {ПІБ}'});
+  const second=(await call()).body.courses[0];
+  const opts=intake.options(my,second,'спільні');
+  assert.equal(opts.details,'Окремий рахунок');
+  assert.equal(opts.purpose,'Курс Моя програма A1 Ім’я');
+  assert.equal((await call(contracts,learner,pref)).code,409);
+  const changed=(await list())[0];
+  assert.equal(changed.terms.from,date(7));assert.equal(changed.preference,undefined);
+  assert.equal((await call(contracts,learner,{...pref,termsHash:changed.termsHash})).code,200);
+  assert.equal((await list()).length,1);
+  await edit({newIntake:true});
+  assert.equal((await call()).body.courses[0].intake.firstRow,4);
+  assert.equal((await list())[0].terms.from,date(7));
+});
+test('Строк реєстрації включає весь останній київський день незалежно від часового поясу таблиці',()=>{
+  const sec=(date)=>Date.parse(date)/1000-Date.UTC(1899,11,30)/1000;
+  assert.equal(intake.cutoff('2026-12-19','UTC'),sec('2026-12-19T22:00Z'));
+  assert.equal(intake.cutoff('2026-07-19','UTC'),sec('2026-07-19T21:00Z'));
+  assert.equal(intake.cutoff('2026-07-19','Europe/Kyiv'),sec('2026-07-20T00:00Z'));
 });

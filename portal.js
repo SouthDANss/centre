@@ -105,6 +105,45 @@
     $('#accountEmail').textContent = user.email || ''; $('#welcomeName').textContent = window.DPU_COPY?.portalCourses || 'Мої навчальні програми';
     return loadEnrollments(user);
   }
+  const shortDate=s=>s?.split('-').reverse().join('.');
+  const time=s=>new Date(s).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'});
+  function transfer(item){
+    const last=item.lastPayment;
+    if(item.paymentStatus==='На перевірці')return `<div class="payment-note">Повідомлення про оплату отримано${item.report?' '+time(item.report.at):''}. Центр звіряє надходження з випискою. Повторно платити не потрібно.</div>`;
+    if(last?.action==='confirm')return `<div class="payment-note received">Центр підтвердив надходження коштів ${time(last.at)} за Києвом.</div>`;
+    if(!item.canReport)return '';
+    return `${last?.action==='return'?`<div class="payment-note">Центр просить уточнити платіж. ${escapeHtml(last.reason)}<br>Перевірте дані вже здійсненого переказу.</div>`:''}
+      <details class="payment-form"><summary>Повідомити про оплату</summary>
+      <form data-report="${escapeHtml(item.applicationId)}">
+        <p>Після переказу ${escapeHtml(item.amount)} за рахунком № ${escapeHtml(item.invoiceNumber)} повідомте Центр. Надходження перевірить працівник.</p>
+        <label>Дата оплати<input required name="paidOn" type="date" value="${item.today}" max="${item.today}"></label>
+        <label>Номер операції (за бажанням)<input name="reference" maxlength="90" autocomplete="off"></label>
+        <small>Не вказуйте номер картки, PIN, CVV чи одноразові коди.</small>
+        <label class="paid-check"><input type="checkbox" name="confirm" required>Підтверджую, що кошти за цим рахунком переказано.</label>
+        <button class="button button-primary" type="submit">Надіслати на перевірку</button>
+        <div role="status"></div>
+      </form></details>`;
+  }
+  async function sendTransfer(e,user,items,request){
+    e.preventDefault();
+    const form=e.target,item=items.find(i=>i.applicationId===form.dataset.report);
+    if(!item?.canReport||form.inert||!isCurrent(request,user))return;
+    const msg=form.querySelector('[role=status]'),fd=new FormData(form);
+    form.inert=true;msg.textContent='Надсилаємо…';
+    try{
+      const token=await within(user.getIdToken(),12000);
+      if(!isCurrent(request,user))return;
+      const res=await fetch('/api/portal',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(30000),
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'report',id:item.applicationId,paymentKey:item.paymentKey,
+          paidOn:fd.get('paidOn'),reference:fd.get('reference'),confirm:fd.get('confirm')==='on'})});
+      const r=await res.json();
+      if(!isCurrent(request,user))return;
+      if(!res.ok){msg.textContent=r.error||'Оновіть заявки.';return;}
+      await loadEnrollments(user);
+    }catch{msg.textContent='Оновіть заявки та перевірте статус перед повторним надсиланням.';}
+    finally{form.inert=false;}
+  }
   async function loadEnrollments(user) {
     const request=++revision;
     const list = $('#enrollmentList'); list.innerHTML = '<div class="portal-card">Завантаження реєстрацій…</div>';
@@ -123,12 +162,13 @@
       }
       const docs=$("#personalDocs");if(docs&&window.DPUContracts){const root=document.createElement("div");docs.replaceChildren(root);window.DPUContracts(root,user);}
       if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
+      list.onsubmit=e=>sendTransfer(e,user,data.enrollments,request);
       list.innerHTML = data.enrollments.map(item => {
         const payment = String(item.paymentStatus || 'Очікує рахунку');
         const paid = /^(оплачено|сплачено)$/i.test(payment);
         const invoiceHref = safeHttpsUrl(item.invoiceUrl);
-        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : item.invoice || paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Центр готує рахунок.</span>'; 
-        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3><div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${window.DPU_UI?.resources(item.materials)||""}</article>`;
+        const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : item.invoice || paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Рахунок ще не виставлено. До отримання рахунку не сплачуйте кошти.</span>';
+        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3>${item.dates?`<p>Навчання <strong>${shortDate(item.dates.from)} — ${shortDate(item.dates.to)}</strong></p>`:''}<div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${transfer(item)}${window.DPU_UI?.resources(item.materials)||""}</article>`;
       }).join('');
     } catch (_) {
       if (!isCurrent(request,user)) return;

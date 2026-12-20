@@ -16,3 +16,15 @@
 .refresh{background:none;border:0;cursor:pointer;padding:0}.account-tools{text-align:right}.account-email{margin:0 0 4px}.enrollment-list{overflow-wrap:anywhere}
 @media(max-width:780px){.auth-layout{grid-template-columns:1fr;gap:14px}.portal-main{padding:35px 0 55px}.portal-page .brand-copy small{display:none}.portal-form input{font-size:16px;min-width:0}.portal-tab{font-size:14px}.portal-tabs{gap:14px}.account-tools{text-align:left}}
 @media(max-width:420px){.portal-page .brand-copy{max-width:105px}.portal-page .brand{gap:6px}.portal-page .brand-copy strong{font-size:7px}.portal-page .portal-nav{font-size:10px}.portal-page .portal-nav .nav-cta{padding:7px}}
+
+.payment-note,.payment-form{background:#f2f6fc;margin:16px 0;border-radius:12px;font-size:15px;line-height:1.55;padding:16px 19px;color:#203c65;overflow-wrap:anywhere}
+.payment-note.received{background:#edf8f3;color:#146044}
+.payment-form summary{font-weight:700;cursor:pointer}
+.payment-form form{display:grid;gap:13px;max-width:540px;margin-top:12px}
+.payment-form form>*{min-width:0}
+.payment-form label{display:grid;gap:6px;font-weight:600}
+.payment-form input{background:#fff;box-sizing:border-box;color:#1c3453;max-width:100%;min-width:0;width:100%;border:1px solid #c7d5e4;border-radius:9px;padding:10px;font:inherit;font-size:16px}
+.payment-form .paid-check{display:flex;align-items:flex-start;gap:10px;font-weight:500}
+.payment-form input[type=checkbox]{flex:none;width:18px;height:18px;margin:3px 0 0;accent-color:var(--navy)}
+.payment-form button{justify-self:start;border:0;cursor:pointer}
+.payment-form [role=status]{color:#963512}.payment-form [role=status]:empty{display:none}

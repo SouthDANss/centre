@@ -39,3 +39,23 @@
 .ct details{margin:14px 0}.ct summary{font-weight:700;color:var(--navy);cursor:pointer}.ct .docline{white-space:pre-line}
 .ct .legend{margin:10px 0;border-top:1px solid var(--line);padding:12px 0}
 @media(max-width:760px){.of-grid,.ct .cols{grid-template-columns:1fr;gap:8px}.of-head .of-wrap{gap:10px}.of-logo{font-size:13px;gap:8px}.of-logo img{width:32px;height:32px}.of-link{font-size:12px;width:100px;flex-shrink:0}.of-logo small{font-size:10px}.of-hero{padding:30px 0 76px}.of-hero p{font-size:16px}.of-grid aside,.of-paper,.ct .boxdoc{padding:20px}.of-grid h2{font-size:21px}.of-grid aside{margin-top:0}.ct .bar>button{flex:1}.ct input:not([type=checkbox]){font-size:16px}}
+
+.ct .early-block,.ct .early-record{border-left:3px solid #bb8d2b;border-radius:4px;background:#fff8e9;padding:14px 16px;margin:15px 0;color:#253957}
+.ct .early-record{background:#eff6fa;border-color:#225385;font-size:14px}
+.ct .early-block label{display:flex;align-items:flex-start;gap:10px;font-weight:700;margin:16px 0}
+.ct .early-block input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;margin:2px 0;accent-color:#133866}
+.ct .early-block button{margin-top:8px}
+.ct .mailbox p{white-space:pre-line}
+.ct .boxdoc form input[type=checkbox]:focus-visible{outline:3px solid #2463a9;outline-offset:2px}
+.ct .boxdoc select{max-width:100%}
+.of-grid>*{min-width:0}
+.of-paper .of-doc{display:inline-flex;align-items:center;gap:18px;padding:13px 18px;margin:18px 0 10px;background:#102b55;color:white;border-radius:5px;font-size:15px;font-weight:700;line-height:1.45}
+.of-paper .of-doc:hover,.of-grid .of-go:hover{background:#224880}
+.of-paper .of-status{color:#185647;font-size:15px;margin:12px 0 0}
+.of-paper .of-note{font-size:14px;color:#495e76}
+.of-paper .of-status a{color:inherit;text-decoration:underline}
+.of-grid .of-contact{display:block;text-align:center;font-size:15px;color:#174576;text-decoration:underline}
+.of-dates{margin-top:22px;border-top:1px solid #d9e1eb;padding-top:16px}
+.of-dates label{display:block;color:#152f52;font-size:16px;font-weight:bold}
+.of-dates input{width:100%;max-width:280px;box-sizing:border-box;display:block;border:1px solid #aabed5;border-radius:4px;padding:9px 10px;color:#102b55;background:white;font:inherit;margin:7px 0}
+.of-dates output{display:block;font-size:14px;color:#4b6077;line-height:1.48;min-height:2.96em}
