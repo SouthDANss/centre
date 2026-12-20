@@ -9,6 +9,8 @@ import early from '../lib/early-start.js';
 import admin from '../api/admin.js';
 import portal from '../api/portal.js';
 import learning from '../api/learning.js';
+import certificate from '../lib/certificate.js';
+import certificateDate from '../certificate-date.js';
 import catalog from '../api/catalog.js';
 import page from '../api/page.js';
 import {headers} from '../lib/model.js';
@@ -450,5 +452,51 @@ test('Сертифікати. Видача на сервері з датою к�
   assert.equal(reg.length,1);assert.equal(reg[0].passed,'2027-01-16');
   const second=await ok({action:'issue',app:'A3'},learner);
   assert.deepEqual(second.certificate,answer.certificate);
+  assert.equal((await dashboard()).registry.length,1);
+});
+
+test('Сертифікати. Дата українською за всі місяці і числовий формат старих бланків',()=>{
+  const {format}=certificateDate;
+  assert.equal(format('2026-01-03'),'03.01.2026');
+  assert.equal(format('2026-12-20','numeric'),'20.12.2026');
+  assert.equal(format('2026-12-20','long'),'20 грудня 2026 року');
+  assert.equal(format('2026-12-20','short'),'20 грудня 2026 р.');
+  assert.equal(format('2026-12-20','quoted'),'«20» грудня 2026 року');
+  assert.equal(format('2028-02-29','long'),'29 лютого 2028 року');
+  const months='січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня'.split(' ');
+  months.forEach((name,i)=>{
+    const iso='2027-'+String(i+1).padStart(2,'0')+'-05';
+    assert.equal(format(iso,'long'),'5 '+name+' 2027 року');
+  });
+});
+
+test('Сертифікати. Формат дати зберігається з версією шаблону, зразок не змінює реєстр',async t=>{
+  const {send,ok,dashboard,mine,submit}=studyAPI(t,'2027-01-15T09:00:00Z');
+  const render=t.mock.method(certificate,'pdf');
+  assert.equal((await send(owner,{...template,dateFormat:'arbitrary'})).code,400);
+  await ok({...template,basis:'end',dateFormat:'long'});
+  const saved=(await dashboard()).template;
+  assert.equal(saved.dateFormat,'long');
+  const edit={...template,rev:saved.id,jpg:''};
+  await ok({...edit,action:'preview',dateFormat:'short'});
+  assert.equal(render.mock.calls.at(-1).arguments[0].dateFormat,'short');
+  assert.equal((await dashboard()).template.id,saved.id);
+  assert.equal((await dashboard()).registry.length,0);
+  await ok(testQuiz);
+  const result=await ok(submit((await mine()).tests[0]),learner);
+  const {id,date,number}=result.certificate;
+  assert.equal(date,'2026-12-20');
+  assert.equal(number,'ПК 44550814/000025-26');
+  await ok({...edit,dateFormat:'quoted'});
+  assert.equal((await dashboard()).template.dateFormat,'quoted');
+  for(const [action,who] of [['pdf',learner],['adminPdf',owner]]){
+    assert.ok((await ok({action,id},who)).pdf);
+    const [version,doc]=render.mock.calls.at(-1).arguments;
+    assert.equal(version.id,saved.id);
+    assert.equal(certificateDate.format(doc.date,version.dateFormat),'20 грудня 2026 року');
+  }
+  // A browser that loaded the old editor must not erase the chosen format.
+  await ok({...edit,rev:(await dashboard()).template.id});
+  assert.equal((await dashboard()).template.dateFormat,'quoted');
   assert.equal((await dashboard()).registry.length,1);
 });

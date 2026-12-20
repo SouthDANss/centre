@@ -316,6 +316,7 @@
   }
   function templateEditor(root,d,scope,original,send,refresh,dirty,use){
     const names={name:'ПІБ',number:'Номер',date:'Дата'};
+    const certificateDate=window.DPUCertificateDate;
     const base=(x,y,size)=>({x,y,size,color:'#102b55'});
     const t=structuredClone(d.template||{fields:{name:base(50,48,26),number:base(30,86,14),date:base(72,86,14)},
       prefix:'ПК 44550814',first:1,suffix:'-{рік}',basis:'pass',active:false});
@@ -337,10 +338,13 @@
         <div class="lr-cols">${field('Серія перед знаком /','prefix',t.prefix,'maxlength="60"')}
           ${num('Початковий номер','first',t.first,1,99999999)}
           ${field('Закінчення номера','suffix',t.suffix,'maxlength="30"')}
+          <div><p>Приклад номера</p><strong data-sample></strong></div>
           <label>Дата на сертифікаті<select name="basis">${option('pass','День складання всіх тестів',t.basis)}${option('end','Останній день навчання',t.basis)}</select></label>
+          <label>Формат дати<select name="dateFormat">${certificateDate.formats.map(style=>
+            option(style,certificateDate.format('2026-12-20',style),t.dateFormat??'numeric')).join('')}</select></label>
         </div>
         <p>Позначка {рік} додає дві останні цифри року. Для однакової серії та закінчення нумерація спільна. Перевірте перший вільний номер у вашому реєстрі ДПУ.</p>
-        <strong data-sample></strong>
+        <strong data-date-sample aria-live="polite"></strong>
         <label class="lr-check"><input type="checkbox" name="active" ${t.active?'checked':''}> Автоматично видавати PDF після складання всіх опублікованих тестів</label>
         <div class="lr-actions"><button class="lr-main" type="submit" value="template">Зберегти шаблон</button><button type="submit" value="preview">Завантажити зразок PDF</button></div>
         <div data-message role="status"></div>
@@ -355,8 +359,10 @@
       const prefix=f.prefix.value.trim(),suffix=f.suffix.value.trim();
       const number=prefix===d.template?.prefix&&suffix===d.template?.suffix&&+f.first.value===d.template?.first&&when.slice(0,4)===today.slice(0,4)?
         d.next:(prefix?prefix+'/':'')+f.first.value.padStart(6,'0')+suffix.replaceAll('{рік}',when.slice(2,4));
-      $('[data-sample]').textContent='Приклад номера — '+number;
-      const values={name:'Прізвище Ім’я По батькові',number,date:date(when)};
+      const printedDate=certificateDate.format(when,f.dateFormat.value);
+      $('[data-sample]').textContent=number;
+      $('[data-date-sample]').textContent='Дата на зразку — '+printedDate;
+      const values={name:'Прізвище Ім’я По батькові',number,date:printedDate};
       canvas.width=image?.naturalWidth||1200;canvas.height=image?.naturalHeight||850;
       const w=canvas.width,y=canvas.height;
       if(image)ctx.drawImage(image,0,0);
@@ -409,7 +415,7 @@
       if(action==='template'&&f.active.checked&&!confirm('Перевірили бланк і вільний номер? Видача діятиме для всіх наборів цієї програми після складання опублікованих тестів.'))return;
       use(async()=>{
         const response=await send({action,fields:t.fields,rev:t.id||'',prefix:f.prefix.value,first:+f.first.value,
-          suffix:f.suffix.value,basis:f.basis.value,active:f.active.checked,jpg});
+          suffix:f.suffix.value,basis:f.basis.value,dateFormat:f.dateFormat.value,active:f.active.checked,jpg});
         if(action==='preview')return download(response,'Certificate-preview');
         await refresh('Шаблон збережено. '+(f.active.checked?'Автовидачу ввімкнено.':'Автовидачу вимкнено.'));
       });
