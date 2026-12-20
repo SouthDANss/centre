@@ -21,7 +21,7 @@ async function ensureCover(rows,keyCount,range){
 }
 function toCourse(r){
   return {...Object.fromEntries(headers.programs.map(k=>[k,r[k]])),price:sheetAmount(r.price),featured:flag(r.featured),
-    intake:r.intake,dates:intake.dates(r.intake),cover:r.cover,materials:materials(r.materials,true),version:hash(r)};
+    intake:r.intake,dates:intake.dates(r.intake,r.status),cover:r.cover,materials:materials(r.materials,true),version:hash(r)};
 }
 function toStudent(r){
   return {...payments.info(r,true),id:r.ApplicationID,created:r.CreatedAt,email:r.Email,name:r.FullName,org:r.Institution,position:r.Position,phone:r.Phone,

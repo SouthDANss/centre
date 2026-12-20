@@ -20,6 +20,7 @@ function fakeGoogle(){
       appendRow(v){rows.push([...v]);},
       getRange:(i,j,r=1,c=1)=>chain({
         setValues(v){v.forEach((row,n)=>{rows[i-1+n]=[...row];});return this;},
+        getDisplayValue(){return this.getDisplayValues()[0]?.[0]||"";},
         getDisplayValues(){return rows.slice(i-1,i+r-1).map(row=>row.slice(j-1,j+c-1).map(String));},
         setValue(v){rows[i-1][j-1]=v;}
       })});
@@ -39,7 +40,7 @@ function fakeGoogle(){
     getDestinationId:()=>state.dest,setDestination:(_,id)=>{state.dest=id;},addTextItem:()=>item('TEXT'),addListItem:()=>item('LIST'),
     createResponse:()=>chain({toPrefilledUrl:()=>'?entry.123=value'})});
   const ctx=vm.createContext({
-    console:{log(){}},
+    console:{log(){},warn(){}},
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>state.props[k],setProperty:(k,v)=>state.props[k]=v,
       setProperties:x=>Object.assign(state.props,x)})},
     SpreadsheetApp:{create(){state.books++;sheet('first');return ss;},openById:()=>ss,flush(){}},
@@ -50,7 +51,9 @@ function fakeGoogle(){
         create(){state.triggers.push({getHandlerFunction:()=>name,getTriggerSourceId:()=>id});}});}},
     ContentService:{MimeType:{JSON:1},createTextOutput:text=>({setMimeType:()=>JSON.parse(text)})},
     LockService:{getScriptLock:()=>chain()},
-    Utilities:{DigestAlgorithm:{},Charset:{},computeDigest:(_,s)=>[...createHash('sha256').update(s).digest()],getUuid:randomUUID},
+    Utilities:{formatDate:(date,timeZone,fmt)=>{
+      assert.equal(fmt,'yyyy-MM-dd');return date.toLocaleDateString('sv-SE',{timeZone});
+    },DigestAlgorithm:{},Charset:{},computeDigest:(_,s)=>[...createHash('sha256').update(s).digest()],getUuid:randomUUID},
     UrlFetchApp:{fetch(url){
       state.auth.push(url.split(':').at(-1).split('?')[0]);return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({localId:'uid-A'})};
     }}
@@ -58,9 +61,9 @@ function fakeGoogle(){
   const run=src=>vm.runInContext(src,ctx);
   run(source);run('setupDpu();setupDpu();');
   const post=body=>{ctx.event={postData:{contents:JSON.stringify(body)}};return run('doPost(event)');};
-  const submit=(id,email)=>{
-    const data={'ПІБ':'=1+2','Електронна пошта':email,'Навчальна програма':'Тестова програма ДПУ'};
-    ctx.event={source:form,response:{getId:()=>id,getTimestamp:()=>new Date(),getItemResponses:()=>Object.keys(data).map(k=>({
+  const submit=(id,email,title='Тестова програма ДПУ',when=new Date())=>{
+    const data={'ПІБ':'=1+2','Електронна пошта':email,'Навчальна програма':title};
+    ctx.event={source:form,response:{getId:()=>id,getTimestamp:()=>when,getItemResponses:()=>Object.keys(data).map(k=>({
       getItem:()=>({getTitle:()=>k}),getResponse:()=>data[k]}))}};
     run('onRegistrationFormSubmit(event)');
   };
@@ -91,6 +94,35 @@ test('Один запис на подію, пароль не потрапляє 
   assert.equal(get('uid-A','b@example.org').length,0);
   const publicText=JSON.stringify(post({secret,action:'catalog'}));
   for (const x of ['@example.org','invoice',secret,'private-sheet']) assert.equal(publicText.includes(x),false);
+});
+test('Закрита програма з активним статусом у таблиці зникає з форми. Стара вкладка не створює заявку',()=>{
+  const {state,run,submit,activate}=fakeGoogle();activate();
+  const rows=state.sheets.Programs.rows;
+  rows[0][14]='DPU_Intake';
+  const dated=(id,title,close)=>{const row=[...rows[1]];row[0]=id;row[1]=title;
+    row[14]=JSON.stringify({id,close,details:'private'});rows.push(row);return row;};
+  const expired=dated('old','Минулий набір','2025-12-19');
+  dated('new','Чинний набір','2099-12-19');
+  dated('bad','Некоректна дата','2099-02-31');
+  run('syncAdminChanges()');
+  assert.deepEqual(state.choices,['Тестова програма ДПУ','Чинний набір']);
+  assert.ok(!JSON.stringify(run('programs_(book_())')).includes('private'));
+  const applicants=state.sheets.Enrollments.rows;
+  submit('late','late@example.org','Минулий набір',new Date('2025-12-19T22:00:00Z'));
+  submit('bad','bad@example.org','Некоректна дата');
+  assert.equal(applicants.length,1);
+  assert.deepEqual(state.auth,[]);
+  expired[10]='closed';
+  submit('timely','a@example.org','Минулий набір',new Date('2025-12-19T21:59:59.999Z'));
+  assert.equal(applicants[1][16],'old');
+  submit('new','b@example.org','Чинний набір');
+  assert.equal(applicants[2][16],'new');
+  rows[1][10]=rows[3][10]='hidden';
+  run('syncAdminChanges()');
+  assert.equal(state.open,false);
+  assert.deepEqual(state.choices,['Набір поки закрито']);
+  submit('hidden','hidden@example.org','Чинний набір');
+  assert.equal(applicants.length,3);
 });
 async function request(fn,token='token'){
   const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;}};
@@ -158,6 +190,22 @@ test('Сайт читає лише дозволені поля. Вхід, ізо
   const r=await request(catalog);assert.equal(r.code,200);assert.equal(r.body.firebase.projectId,'centre-20930');
   assert.equal(r.body.programs.length,1);assert.equal(r.body.entry,'entry.123');
   for (const value of [secret,'@example.org','invoice-a','test-sheets',id,oidc]) assert.ok(!JSON.stringify(r.body).includes(value));
+  const courses=db.Programs.rows;
+  courses[0].push('Cover','DPU_Intake');
+  const expired=[...courses[1]];expired[0]='old';expired[1]='Завершена програма';
+  courses.push(expired);
+  run('syncPrograms()');
+  expired[14]=JSON.stringify({id:'prior',close:'2025-03-02',from:'2025-03-03',to:'2025-03-05',due:'2025-03-02'});
+  const before=(await request(catalog)).body;
+  assert.equal(before.googleFormUrl,'');
+  assert.equal(before.programs[1].dates.closed,true);
+  run('syncAdminChanges()');
+  const after=(await request(catalog)).body;
+  assert.equal(after.googleFormUrl,r.body.googleFormUrl);
+  assert.ok(after.googleFormUrl);
+  assert.equal(after.programs.length,2);
+  assert.deepEqual(state.choices,['Тестова програма ДПУ']);
+  courses.pop();
   db.Programs.rows[1][10]='hidden';run('syncPrograms()');
   const closed=(await request(catalog)).body;
   assert.equal(closed.googleFormUrl,'');assert.equal(closed.programs.length,0);
@@ -167,7 +215,7 @@ test('Сайт читає лише дозволені поля. Вхід, ізо
 test('Клієнт підставляє вибрану програму в Google Form і вимикає реєстрацію для чернетки',async()=>{
   const nodes=new Map();
   function node(){
-    return {classList:{toggle(){},add(){},remove(){}},events:{},setAttribute(){},focus(){},
+    return {classList:{toggle(){},add(){},remove(){},contains(){return true;}},events:{},setAttribute(){},focus(){},
       addEventListener(key,fn){this.events[key]=fn;},querySelector(){return node();},querySelectorAll(){return [];}};
   }
   function get(s) {if(!nodes.has(s))nodes.set(s,node());return nodes.get(s);}
@@ -179,16 +227,22 @@ test('Клієнт підставляє вибрану програму в Googl
   const cfg={programs:[{id:'12',title:'Фінанси & право',category:'Категорія',format:'Очна'}],
     googleFormUrl:'https://docs.google.com/forms/d/e/example/viewform',entry:'entry.123'};
   const document={getElementById:id=>get('#'+id),querySelector:s=>s.startsWith('#')?get(s):null,querySelectorAll:()=>[],body:node(),addEventListener(){}};
+  let latest=cfg;
   const simulate=async()=>{
-    vm.runInNewContext(app,{document,URL,window:{DPU_CONFIG_READY:cfg}});
+    const fetch=async()=>({ok:true,json:async()=>latest});
+    vm.runInNewContext(app,{document,URL,fetch,AbortSignal,window:{DPU_CONFIG_READY:cfg}});
     await new Promise(resolve=>setImmediate(resolve));
     button.events.click();
   };
-  await simulate();get('#modalRegister').events.click();
+  await simulate();await get('#modalRegister').events.click();
   const uri=new URL(get('#googleFormFrame').src);
   assert.equal(uri.searchParams.get('entry.123'),cfg.programs[0].title);
   assert.equal(uri.searchParams.get('embedded'),'true');
   assert.equal(new URL(get('#externalFormLink').href).searchParams.has('embedded'),false);
+  latest={...cfg,googleFormUrl:''};
+  get('#googleFormFrame').src='about:blank';
+  await simulate();await get('#modalRegister').events.click();
+  assert.equal(get('#googleFormFrame').src,'about:blank');
   cfg.googleFormUrl='';await simulate();
   assert.equal(get('#modalRegister').disabled,true);
 });

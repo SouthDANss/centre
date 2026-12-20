@@ -102,9 +102,25 @@ function rows_(sheet,headers) {
     return item;
   });
 }
-function programs_(ss) {
-  const used=new Set(), names=new Set();
-  return rows_(ss.getSheetByName('Programs'), PROGRAMS).filter(r=>r.status.toLowerCase()==='active').map(r=>{
+function programs_(ss,submittedAt) {
+  const used=new Set(), names=new Set(), sheet=ss.getSheetByName('Programs');
+  const rows=rows_(sheet,PROGRAMS);
+  // Read deadlines separately so private intake settings never enter the catalog.
+  const dates=sheet.getRange(1,15,rows.length+1,1).getDisplayValues();
+  const kyiv=d=>Utilities.formatDate(d,'Europe/Kiev','yyyy-MM-dd');
+  const today=kyiv(new Date()), day=submittedAt?kyiv(submittedAt):today;
+  return rows.filter((r,i)=>{
+    const status=r.status.toLowerCase(), raw=dates[i+1][0];
+    if (!raw) return status==='active';
+    if (dates[0][0]!=='DPU_Intake') return false;
+    let intake;
+    try { intake=JSON.parse(raw); } catch (_) { return false; }
+    const close=intake && intake.close;
+    if (!intake || !intake.id || typeof close!=='string' || !/^20\d\d-\d\d-\d\d$/.test(close) ||
+        !Number.isFinite(Date.parse(close)) || new Date(close).toISOString().slice(0,10)!==close || day>close) return false;
+    // A midnight timer may finish before a timely submission's trigger runs.
+    return status==='active' || (status==='closed' && !!submittedAt && today>close);
+  }).map(r=>{
     if (!r.id || !r.title || used.has(r.id) || names.has(r.title) || r.title===NO_COURSES) throw Error('Унікальні id та назва обов’язкові');
     used.add(r.id); names.add(r.title); return r;
   });
@@ -181,13 +197,18 @@ function onRegistrationFormSubmit(e) {
     const ss=book_(), sheet=ss.getSheetByName('Enrollments');
     const rows=rows_(sheet,COLUMNS);
     if (rows.some(r=>r.ResponseID===id)) return;
-    const program=programs_(ss).find(r=>r.title===a[PROGRAM_FIELD]);
-    if (!program) throw Error('Програму знято з набору. Перевірте відповідь у формі.');
+    const submittedAt=response.getTimestamp();
+    if (!submittedAt || !Number.isFinite(submittedAt.getTime())) throw Error('Немає часу подання відповіді.');
+    const program=programs_(ss,submittedAt).find(r=>r.title===a[PROGRAM_FIELD]);
+    if (!program) {
+      console.warn('Набір закрито. Відповідь залишено у Google Формі без реєстрації.');
+      return;
+    }
     const appId='DPU-'+Utilities.getUuid().slice(0,12).toUpperCase();
     const prior=rows.find(r=>r.Email.toLowerCase()===email && r.FirebaseUID);
     const price=String(ss.getSheetByName('Programs').getRange(2,1,ss.getSheetByName('Programs').getLastRow()-1,12).getDisplayValues().find(v=>String(v[0]).trim()===program.id)?.[11]||'').trim().replace(',','.');
     const known=/^\d{1,8}(?:\.\d{1,2})?$/.test(price);
-    sheet.appendRow([appId,response.getTimestamp(),email,cell_(a['ПІБ']),cell_(a['Установа']),cell_(a['Посада']),
+    sheet.appendRow([appId,submittedAt,email,cell_(a['ПІБ']),cell_(a['Установа']),cell_(a['Посада']),
       cell_(a['Телефон']),cell_(program.title),prior?prior.FirebaseUID:'','На розгляді',known&&Number(price)===0?'Безоплатно':'Очікує рахунку',known?price+' грн':'','','',id,'Створення',cell_(program.id),'']);
     SpreadsheetApp.flush();
     const line=sheet.getLastRow();

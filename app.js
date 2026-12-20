@@ -104,19 +104,18 @@
   async function openRegistration(program) {
     const p = program || state.selected;
     if (!p||!registration(p)) {if(p)openProgram(p.id);return;}
-    if(p.dates){
-      const button=$("#modalRegister");button.disabled=true;button.textContent='Перевіряємо набір…';
-      try{
-        const res=await fetch('/api/catalog',{cache:'no-store',signal:AbortSignal.timeout(15000)});
-        const latest=await res.json(),fresh=latest.programs?.find(x=>x.id===p.id);
-        if(state.selected!==p||!$('#programModal').classList.contains('is-open'))return;
-        if(!res.ok||!latest.googleFormUrl||!fresh||JSON.stringify(fresh.dates)!==JSON.stringify(p.dates)||fresh.title!==p.title||fresh.price!==p.price||!registration(fresh)){
-          button.textContent='Набір змінився. Оновіть сторінку';return;
-        }
-        config.googleFormUrl=latest.googleFormUrl;config.entry=latest.entry;
-        button.disabled=false;button.textContent=label('register','Зареєструватися →');
-      }catch{button.textContent='Перевірити ще раз';button.disabled=false;return;}
-    }
+    // Even undated programs open the same shared form. Always verify its current list.
+    const button=$("#modalRegister");button.disabled=true;button.textContent='Перевіряємо набір…';
+    try{
+      const res=await fetch('/api/catalog',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      const latest=await res.json(),fresh=latest.programs?.find(x=>x.id===p.id);
+      if(state.selected!==p||!$('#programModal').classList.contains('is-open'))return;
+      if(!res.ok||!latest.googleFormUrl||!fresh||JSON.stringify(fresh.dates)!==JSON.stringify(p.dates)||fresh.title!==p.title||fresh.price!==p.price||!registration(fresh)){
+        button.textContent='Набір змінився. Оновіть сторінку';return;
+      }
+      config.googleFormUrl=latest.googleFormUrl;config.entry=latest.entry;
+      button.disabled=false;button.textContent=label('register','Зареєструватися →');
+    }catch{button.textContent='Перевірити ще раз';button.disabled=false;return;}
     const url = new URL(config.googleFormUrl);
     if (url.origin!=="https://docs.google.com" || !url.pathname.startsWith('/forms/')) return;
     if (config.entry) url.searchParams.set(config.entry,p.title);
