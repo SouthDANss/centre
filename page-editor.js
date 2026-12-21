@@ -67,7 +67,7 @@
     const target=()=>model.blocks.find(b=>b.id===active);
     const tab=(id,text,note='')=>`<button type="button" data-part="${h(id)}" class="${id===active?'selected':''}">${h(text)}${note?'<small>'+note+'</small>':''}</button>`;
     function sidebar(){
-      $('#sections').innerHTML=tab('header','Верхня панель')+tab('menu','Вкладки меню')+'<small>ГОЛОВНА СТОРІНКА</small>'+
+      $('#sections').innerHTML=tab('header','Верхня панель')+tab('menu','Вкладки меню')+tab('effects','Анімації')+'<small>ГОЛОВНА СТОРІНКА</small>'+
         model.blocks.map(b=>tab(b.id,title(b),b.hidden?'Приховано':'')).join('')+tools('addBlock','＋ Новий розділ','link')+
         tab('footer','Контакти та підвал')+tab('portal','Кабінет слухача');
     }
@@ -105,10 +105,39 @@
       }
       return true;
     }
+    function motionHTML(){
+      const {list,enabled}=window.DPU_EFFECTS;
+      const group=(title,keys)=>`<fieldset class="motion-group"><legend>${title}</legend>
+        ${keys.map(k=>{
+          const [key,name,note]=list.find(([id])=>id===k);
+          return `<label class="motion-row"><span>${name}<small>${note}</small></span>
+            <input role="switch" type="checkbox" data-effect="${key}" aria-label="${name}" ${enabled(model.fields,key)?'checked':''}></label>`;
+        }).join('')}</fieldset>`;
+      return `<div class="line"><h2>Анімації</h2><span id="effectsCount" role="status"></span></div>
+        <p>Виберіть ефекти й натисніть «Опублікувати». Для перевірки змін на головній скористайтеся кнопкою «Переглянути».</p>
+        ${group('Головна сторінка',['Numbers','Cards','Sections','Enrollment'])}
+        ${group('Мої програми',['Progress','Award'])}
+        <div class="motion-sample"><div class="line"><small>Приклад для слухача</small>${tools('tryStudy','Повторити приклад','link')}</div>
+          <div data-motion-sample></div></div>
+        ${group('Оформлення сторінок',['Sides'])}
+        <small>Відеозаставка налаштовується окремо в розділі «Головний банер». Якщо на пристрої ввімкнено зменшення руху, ефекти не відтворюються.</small>`;
+    }
+    function sampleMotion(){
+      const {medal,enabled}=window.DPU_EFFECTS;
+      const has=key=>enabled(model.fields,key);
+      const count=window.DPU_EFFECTS.list.filter(([key])=>has(key)).length;
+      $('#effectsCount').textContent='Увімкнено '+count+' з 7';
+      $('[data-motion-sample]').innerHTML=`<div class="motion-scene ${has('Progress')?'fxProgress':''} ${has('Award')?'fxAward':''}">
+        <div class="fx-course-meter"><div><span>Складено тестів</span><span>3 із 3 · 100%</span></div>
+          <span class="fx-track" style="--done:1"><i></i></span></div>
+        <div class="motion-result fx-earned">${has('Award')?'<span class="fx-medallion">'+medal+'</span>':''}
+          <span><strong>Ваш сертифікат</strong><small>Зразок · Навчання завершено</small></span></div></div>`;
+    }
     function paint(){
       sidebar();meter();
       const panel=$('#properties');
       if(active==='menu'){panel.innerHTML=menuHTML();return;}
+      if(active==='effects'){panel.innerHTML=motionHTML();sampleMotion();return;}
       const b=target(),custom=b&&!slots.includes(b.id);
       const pre=active==='header'?tick('hideTop','Сховати верхню смугу',model.hideTop)+file('headerLogo','Окрема емблема шапки',model.headerLogo):
         active==='footer'?tick('hideFooter','Приховати підвал',model.hideFooter)+file('footerLogo','Окрема емблема підвалу',model.footerLogo):
@@ -127,6 +156,10 @@
     }
     root.oninput=e=>{
       const el=e.target,k=el.dataset.key,row=el.closest('[data-menu]');
+      if(el.dataset.effect){
+        model.fields['effect'+el.dataset.effect]=el.checked?'on':'off';
+        sampleMotion();mark();return;
+      }
       if(!k)return;
       const obj=row?model.menu[+row.dataset.menu]:['hideDecoration','hideTop','hideFooter'].includes(k)?model:
         ['hidden','alt','position','background','ink','title','text','label','href','media','clip'].includes(k)?target():model.fields;
@@ -192,6 +225,7 @@
       const list=el?model.menu:model.blocks,idx=el?Number(el.dataset.menu):list.indexOf(b);
       switch(edit){
         case 'preview':if(ready())preview();return;
+        case 'tryStudy':sampleMotion();return;
         case 'clearClip':b.clip='';break;
         case 'finish':$('dialog').close();return;
         case 'phone':$('iframe').classList.toggle('narrow');return;

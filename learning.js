@@ -69,7 +69,11 @@
       ${groups.map(({p,item},i)=>`<article data-course-panel="${i}" class="lr-course lr-grid" hidden>
         <header class="lr-course-head"><div>Зараховано · ${dates(groups[i])} ${p.hours?' · '+h(p.hours):''}</div>
           <h2>${h(p.programTitle)}</h2>
-          <a href="#test-${i}" data-jump>Підсумкове тестування ↓</a></header>
+          <a href="#test-${i}" data-jump>Підсумкове тестування ↓</a>
+          <div class="fx-course-meter" hidden>
+            <div><span>Складено тестів</span><span data-fx-count></span></div>
+            <span class="fx-track" role="progressbar" aria-label="Складено тестів" aria-valuemin="0"><i></i></span>
+          </div></header>
         <div data-materials>${materials(p,item)}</div>
         <section id="test-${i}" class="lr-study" data-study="${h(p.applicationId)}"></section>
       </article>`).join('')}`;
@@ -89,6 +93,8 @@
   }
   function study(root,uid,current,request,updateMaterials){
     let busy=false,feedback,ticker,active=null,savePending,autoRetry;
+    const meter=root.closest('[data-course-panel]').querySelector('.fx-course-meter');
+    let hadCertificate=!!current.certificate;
     let base=current.now,seen=performance.now();
     const now=()=>base+performance.now()-seen;
     const reset=data=>{current=data;base=data.now;seen=performance.now();};
@@ -107,6 +113,14 @@
       clearInterval(ticker);clearTimeout(autoRetry);active=null;
       const {tests,certificate:c,complete,opens,ready}=current;
       const count=tests.filter(q=>q.passed).length;
+      meter.hidden=!tests.length;
+      if(tests.length){
+        const track=meter.querySelector('[role=progressbar]');
+        track.setAttribute('aria-valuemax',tests.length);
+        track.setAttribute('aria-valuenow',count);
+        track.style.setProperty('--done',count/tests.length);
+        meter.querySelector('[data-fx-count]').textContent=count+' із '+tests.length+' · '+Math.round(100*count/tests.length)+'%';
+      }
       root.innerHTML=`<div class="lr-line"><h3>Підсумкове тестування</h3>${tests.length?pill(c?'Навчання завершено':'Складено '+count+' з '+tests.length,!!c||complete):''}</div>
         <div class="lr-line"><p>Час указано за Києвом</p>${button('Оновити','refresh','','lr-plain')}</div>
         <div data-message role="status"></div>
@@ -125,6 +139,13 @@
           ${c||q.passed?'':q.blocked?'<p>Спроби вичерпано. Зверніться до Центру по додаткову спробу.</p>':!q.open?'':button(q.session||saved(q).some(v=>v!=null)?'Продовжити':q.used?'Спробувати ще':'Розпочати тест','start',i,'lr-main')}</div>
           ${q.expires?`<div class="lr-clock" data-until="${q.expires}"></div>`:!q.passed&&!c&&q.open&&(q.minutes||q.until)?'<p>Відлік починається після натискання кнопки. Коли час спливе, система оцінить збережені відповіді. Для складання дайте відповідь на кожне запитання.</p>':''}
           ${history(q)}</section>`).join('')}`;
+      if(c&&!hadCertificate){
+        hadCertificate=true;
+        const banner=root.querySelector('.lr-banner');
+        Promise.resolve(window.DPU_PAGE_READY).then(()=>{
+          if(banner?.isConnected)window.DPU_EFFECTS?.celebrate(banner);
+        });
+      }
       const changes=[current.finalDay,...tests.flatMap(q=>[q.from,q.until,q.expires])].filter(ms=>ms>current.now);
       if(!changes.length)return;
       const at=Math.min(...changes);
@@ -142,7 +163,7 @@
       const payload=()=>({app:current.app,quiz:q.quiz,rev:q.rev,used:q.used,session:q.session,answers:[...answers]});
       root.innerHTML=`<div class="lr-line"><strong>${h(q.title)}</strong>${button('Повернутися','back')}</div>
         ${schedule(q)}<p>За київським часом · ${rule(q)} · ${limit(q)}</p>
-        <div class="lr-progress"><span></span><progress max="${q.count}"></progress>${q.expires?'<b class="lr-clock" role="timer"></b>':''}<small data-draft role="status"></small></div>
+        <div class="lr-progress"><span></span><progress aria-label="Відповіді на запитання" class="fx-native" max="${q.count}"></progress><span class="fx-track" aria-hidden="true"><i></i></span>${q.expires?'<b class="lr-clock" role="timer"></b>':''}<small data-draft role="status"></small></div>
         <form>${q.questions.map((v,i)=>`<fieldset class="lr-box"><legend>${i+1}. ${h(v.prompt)}</legend>
           ${v.options.map((o,j)=>`<label class="lr-option"><input type="radio" required name="q${i}" value="${j}" ${answers[i]===j?'checked':''}>
             <span>${letters[j]}</span>${h(o)}</label>`).join('')}</fieldset>`).join('')}
@@ -153,6 +174,7 @@
       function count(){
         const n=answers.filter(v=>v!=null).length;
         root.querySelector('progress').value=n;
+        root.querySelector('.lr-progress .fx-track').style.setProperty('--done',n/Math.max(q.count,1));
         root.querySelector('.lr-progress span').textContent='Відповіли на '+n+' із '+q.count;
       }
       count();

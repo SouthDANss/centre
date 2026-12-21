@@ -1,0 +1,72 @@
+/* Motion never gates content, input, enrollment or document access. */
+.fx-gutters{display:none}
+.fx-open{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;padding:5px 10px;border-radius:20px;align-self:flex-start;background:#eaf6ef;color:#186346;font-size:11px;font-weight:800;line-height:1.45}
+.fx-open:before{content:"";height:7px;width:7px;border-radius:50%;background:#228361;flex-shrink:0}
+.fx-stat,.stats-section strong{font-variant-numeric:tabular-nums}
+.fx-course-meter{display:grid;gap:7px;margin-top:22px;max-width:620px}
+.fx-course-meter>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#fff;font-weight:600;font-size:13px}
+.fx-track{position:relative;display:block;height:7px;overflow:hidden;border-radius:12px;background:#ffffff3b}
+.fx-track i{display:block;height:100%;background:linear-gradient(90deg,#cb9845,#ffdd80);border-radius:12px;transform-origin:left;transform:scaleX(var(--done,0))}
+.lr-progress .fx-track{flex:1 1 100px;min-width:60px;max-width:290px}
+.lr-progress progress.fx-native{position:absolute;opacity:0;width:1px;height:1px;min-width:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .fxSections .fx-arrived{animation:fx-arrival .62s cubic-bezier(.19,.68,.32,1)}
+ .fxSections .fx-arrived:focus-within{animation:none}
+ .fxCards .program-card{transition:transform .23s ease,box-shadow .23s ease,border-color .23s ease}
+ .fxCards .program-card:has(:focus-visible),.fxCards .program-card:active{transform:translateY(-5px);box-shadow:var(--shadow);border-color:var(--gold)}
+ .fxEnrollment .fx-seen .fx-open:before{animation:fx-beacon 2.25s ease-out 3}
+ .fxProgress .fx-track i{transition:transform .56s cubic-bezier(.2,.73,.3,1)}
+ .fxProgress .fx-course-meter .fx-track{animation:fx-fill .85s cubic-bezier(.2,.73,.3,1)}
+ .fxAward .fx-earned{position:relative;isolation:isolate;overflow:hidden;animation:fx-arrival .5s ease-out}
+ .fxAward .fx-earned:before{content:"";position:absolute;pointer-events:none;inset:0;background:linear-gradient(105deg,transparent 31%,#ffe8a032 48%,transparent 63%);transform:translateX(-100%);animation:fx-glint 1.65s .25s ease-out;z-index:-1}
+ .fxAward .fx-medallion{position:relative;display:block;width:54px;flex:none;animation:fx-award .82s cubic-bezier(.19,.75,.36,1.36)}
+ .fx-medal{display:block;width:100%}
+ .fxAward .fx-tick{stroke-dasharray:36;animation:fx-check .46s .47s both}
+ .fxAward .fx-medallion:before,.fxAward .fx-medallion:after{content:"";position:absolute;inset:-12px -6px 0 -3px;background:radial-gradient(ellipse closest-side,#fff8e1 30%,#f2ca72 65%,transparent 90%) 0 0/10px 10px;clip-path:polygon(0 16%,6% 13%,9% 6%,12% 13%,18% 16%,12% 19%,9% 26%,6% 19%);opacity:0;animation:fx-spark 1.1s .25s}
+ .fxAward .fx-medallion:after{scale:-1 1;animation-delay:.52s;top:-4px}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .fxCards .program-card:hover{transform:translateY(-5px);box-shadow:var(--shadow);border-color:var(--gold)}
+}
+@keyframes fx-arrival{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fx-fill{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes fx-beacon{0%,70%,100%{box-shadow:0 0 0 0 #24895f00}8%{box-shadow:0 0 0 1px #24895f55}68%{box-shadow:0 0 0 7px #24895f00}}
+@keyframes fx-check{from{stroke-dashoffset:36}to{stroke-dashoffset:0}}
+@keyframes fx-award{from{opacity:0;transform:scale(.36) rotate(-19deg)}to{opacity:1;transform:none}}
+@keyframes fx-glint{to{transform:translateX(100%)}}
+@keyframes fx-spark{0%,100%{opacity:0}45%{opacity:1;transform:translateY(-6px)}}
+/* The rails never take space away from the 1160px content column. */
+@media screen{
+ .fxSides .fx-gutters{display:block;pointer-events:none}
+ .fx-edge{position:fixed;z-index:5;top:max(107px,calc(50% - 290px));bottom:24px;max-height:660px;width:clamp(14px,50% - 590px,190px);display:grid;place-items:center;pointer-events:none;color:#709cbe}
+ .fx-left{left:0}
+ .fx-right{right:0}
+ .fx-waves{position:absolute;width:100%;height:100%;inset:0;mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);overflow:hidden}
+ .fx-right .fx-waves{scale:-1 -1}
+ .fx-waves path{stroke-width:1;vector-effect:non-scaling-stroke;opacity:.29}
+ .fx-waves .fx-stream{stroke-width:2;stroke:#e5b95c;stroke-dasharray:10 90;opacity:.88}
+ .fx-seal{position:relative;pointer-events:auto;border:0;background:none;cursor:pointer;padding:0;width:clamp(44px,4.25vw,78px);color:#fff;border-radius:50%;display:block;max-width:92%}
+ .fx-seal svg{display:block;width:100%}
+ .fx-seal:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+ .fx-seal:hover:before,.fx-seal:focus-visible:before{content:"Ⅱ";font:700 17px/1 Arial;position:absolute;display:grid;place-items:center;inset:10%;background:#112e53ed;border-radius:50%}
+ .fx-paused .fx-seal:is(:hover,:focus-visible):before{content:"▶"}
+ .fx-slim{display:none}
+ .fx-orbit{transform-origin:center}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ .fx-stream{animation:fx-trace 9s linear infinite}
+ .fx-stream~.fx-stream{animation-delay:-4.5s}
+ .fx-orbit{animation:fx-orbit 20s linear infinite}
+ .fx-paused *,.modal-open .fx-gutters *,body:has(.lr-course:not([hidden]) .lr-progress) .fx-gutters *{animation-play-state:paused}
+}
+@media(max-width:1279px),(max-height:480px){
+ .fx-edge{width:14px;top:105px}
+ .fx-seal{display:none}
+ .fx-waves path{stroke-width:.65;opacity:.14}
+ .fx-waves path:nth-child(odd):not(.fx-stream){display:none}
+ .fx-waves .fx-stream{stroke-width:1.4;opacity:.85;animation-delay:0s;animation-duration:4.8s;animation-iteration-count:1}
+ .fx-slim{display:block;position:relative;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;background:#112e53;color:#ffe2a2;border-radius:8px;font:700 9px/1.3 Arial;padding:5px 0 3px}
+}
+@media(prefers-reduced-motion:reduce){.fx-gutters .fx-seal,.fx-medallion{display:none}}
+@keyframes fx-trace{to{stroke-dashoffset:-100}}
+@keyframes fx-orbit{to{transform:rotate(360deg)}}

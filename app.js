@@ -31,7 +31,21 @@
     $("#categoryFilters").innerHTML=cats.map((c,i)=>`<button class="category-chip ${i?'':'active'}" data-category="${safe(c)}">${safe(i?c:label('allPrograms',c))}</button>`).join('');
     const formats=[...new Set(state.programs.map(p=>p.format).filter(Boolean))];
     $("#formatFilter").innerHTML='<option value="">'+safe(label("allFormats","Усі формати"))+'</option>'+formats.map(f=>`<option>${safe(f)}</option>`).join('');
+    $("#statPrograms").textContent = state.programs.length;
     render();
+    window.DPU_EFFECTS?.numbers();
+    // A page may stay open through midnight in Kyiv. Never advertise an expired intake.
+    const refreshOpen=()=>{
+      if(document.hidden)return;
+      grid.querySelectorAll('[data-intake]').forEach(badge=>{
+        const p=state.programs.find(item=>String(item.id)===badge.dataset.intake);
+        if(!p||!registration(p))badge.remove();
+      });
+    };
+    if(state.programs.some(p=>p.dates&&registration(p))){
+      document.addEventListener('visibilitychange',refreshOpen);
+      setInterval(refreshOpen,60000);
+    }
   }
 
   const showDate=s=>s.split('-').reverse().join('.');
@@ -58,7 +72,6 @@
         && (!state.query || normalize(state.query).split(/\s+/).every(word => haystack.includes(word)));
     });
     $("#visibleCount").textContent = filtered.length;
-    $("#statPrograms").textContent = state.programs.length;
     if (!state.programs.length) {
       for(const id of ["#catalogTools","#catalogCount","#catalogIntro","#categoryFilters","#dataNote"]) {
         const element=$(id); if(element) element.hidden=true;
@@ -72,8 +85,9 @@
       return;
     }
     grid.innerHTML = filtered.map((p, index) => `
-      <article class="program-card" style="--card-index:${index}">
+      <article class="program-card">
         ${window.DPU_UI?.cover(p.cover,p.title)||""}<div class="card-topline"><span class="card-category">${safe(p.category || "Навчальна програма")}</span>${String(p.featured).toLowerCase() === "true" || p.featured === true ? '<span class="featured-label">'+safe(label("recommended","РЕКОМЕНДОВАНО"))+'</span>' : ""}</div>
+        ${registration(p)?'<span class="fx-open" data-intake="'+safe(p.id)+'">Реєстрацію відкрито</span>':''}
         <h3>${safe(p.title)}</h3>
         <p class="card-description">${safe(p.shortDescription || p.description || "Детальна інформація про програму доступна на сторінці навчання.")}</p>
         ${calendar(p)}<div class="card-meta"><span><b>◷</b> ${safe(p.hours || "Уточнюється")}</span><span><b>▤</b> ${safe(p.format || "Уточнюється")}</span>${cost(p)}</div>

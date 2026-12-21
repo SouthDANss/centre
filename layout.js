@@ -180,6 +180,7 @@
   window.DPU_PAGE_READY=Promise.all([loading,window.DPU_CONFIG_READY]).then(([p,cfg])=>{
     try{render(p,cfg||{});}catch{console.warn('Не вдалося застосувати всі налаштування сторінки.');}
     window.DPU_COPY=p?.fields||{};
+    try{window.DPU_EFFECTS?.start(window.DPU_COPY);}catch{console.warn('Анімації недоступні.');}
     return p;
   });
 })();

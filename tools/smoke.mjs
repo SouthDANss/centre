@@ -104,7 +104,12 @@ await click('[data-section=posts]');await click('[data-act=post]');fill('[name=t
 await click('#panel .bottom .primary');assert.equal(writes.at(-1).state,'draft');
 await click('[data-section=brand]');fill('[name=primary]','#bb867a');await click('#settings .primary');assert.equal(writes.at(-1).primary,'#bb867a');
 await click('[data-section=roles]');fill('#grant [name=email]','editor@example.org');await click('#grant button');assert.equal(writes.at(-1).action,'role');
-await click('[data-section=page]');await click('[data-part=hero]');fill('[data-key=headline]','Нове гасло');
+await click('[data-section=page]');await click('[data-part=effects]');
+assert.equal(w.document.querySelectorAll('[data-effect]:checked').length,7);
+await click('[data-effect=Sides]');
+assert.equal($('#effectsCount').textContent,'Увімкнено 6 з 7');
+assert.ok($('[data-effect=Progress]').checked);
+await click('[data-part=hero]');fill('[data-key=headline]','Нове гасло');
 assert.equal($('[data-key=media]:checked').value,'campus');
 await click('[data-key=media][value=video]');
 fill('[data-key=clip]','https://media.example.org/campus.mp4');
@@ -112,7 +117,10 @@ await click('[data-edit=addBlock]');fill('[data-key=title]','Розклад за
 await click('[data-edit=saveDraft]');
 assert.equal(layout.draft?.fields?.headline,'Нове гасло',$('#editStatus').textContent);
 assert.equal(layout.published,null);
-await click('#reload');await click('[data-part=hero]');
+assert.equal(layout.draft.fields.effectSides,'off');
+await click('#reload');await click('[data-part=effects]');
+assert.equal($('[data-effect=Sides]').checked,false);
+await click('[data-part=hero]');
 assert.equal($('[data-key=headline]').value,'Нове гасло');
 assert.equal($('[data-key=media]:checked').value,'video');
 assert.equal($('[data-key=clip]').value,'https://media.example.org/campus.mp4');
@@ -127,7 +135,12 @@ await click('.rail [data-logout]');assert.equal($('#desk').hidden,true);w.close(
 assert.equal(layout.published.menu.filter(m=>m.href==='/my-programs').length,1);
 layout.published.menu=layout.published.menu.filter(m=>m.href!=='/my-programs');
 delete layout.published.fields.programsMenuVersion;
+config.googleFormUrl='https://example.org/test';
 const home=await browser('index');
+assert.equal(home.w.document.querySelector('.fx-gutters'),null);
+assert.equal(home.w.document.querySelectorAll('.fx-open').length,1);
+assert.equal(home.$('.fx-open').dataset.intake,'mock-program');
+assert.ok(home.w.document.documentElement.classList.contains('fxEnrollment'));
 assert.ok(home.$('.campus-scene video').loop);
 assert.ok(home.$('.campus-scene video').muted);
 assert.ok(home.$('.campus-scene video').playsInline);
@@ -158,6 +171,9 @@ assert.equal(classroom.w.document.querySelector('#accountPane,#enrollmentList,#p
 assert.equal(classroom.$('h1').textContent,'Мої програми');
 classroom.fill('#email',snapshot.email);classroom.fill('#password','mock-pass');await classroom.click('#signInButton');
 assert.equal(classroom.$('#dashboard').hidden,false);
+assert.equal(classroom.w.document.querySelector('.fx-gutters'),null);
+assert.equal(classroom.$('.fx-course-meter [role=progressbar]').getAttribute('aria-valuemax'),'1');
+assert.equal(classroom.$('.fx-course-meter [role=progressbar]').getAttribute('aria-valuenow'),'0');
 const room=classroom.$('#programPane').textContent;
 assert.doesNotMatch(room,/Ще розглядається|Реквізити/);
 assert.ok(room.indexOf('Моя тема')>=0&&room.indexOf('Моя тема')<room.lastIndexOf('Підсумкове тестування'));

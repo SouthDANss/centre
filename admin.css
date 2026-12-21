@@ -45,3 +45,21 @@ body:has(dialog[open]){overflow:hidden}dialog{max-width:none;width:min(730px,96v
 .banner-options p{margin:0;font-size:13px;line-height:1.55}
 .campus-thumb{width:min(100%,330px);border-radius:8px}
 @media(max-width:600px){.banner-choices{grid-template-columns:1fr}}
+#effectsCount{color:#244675;font-weight:700;font-size:12px;background:#eff4fb;padding:5px 11px;border-radius:15px}
+.motion-group{min-width:0;padding:4px 16px 2px;border:1px solid #d9e1ed;border-radius:12px;margin:0}
+.motion-group legend{padding:0 5px;color:#143560;font-weight:800;font-size:15px}
+#properties .motion-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:15px;cursor:pointer;font-size:14px;color:#122f52;font-weight:700}
+.motion-row+.motion-row{border-top:1px solid #edf0f5}
+#properties .motion-row small,.motion-result small{display:block;margin-top:4px;color:#536780;line-height:1.5;font-size:12px;font-weight:500}
+#properties .motion-row input{appearance:none;flex:none;box-sizing:border-box;width:45px;height:26px;min-height:0;border-radius:24px;background:#798697;cursor:pointer;border:1px solid transparent;margin:0;padding:3px;box-shadow:none}
+#properties .motion-row input:before{display:block;content:"";width:18px;height:18px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0d20354d}
+#properties .motion-row input:checked{background:#123760}
+#properties .motion-row input:checked:before{transform:translateX(19px);background:#ffda88}
+#properties .motion-row input:focus-visible{outline-offset:3px;outline:2px solid #315f99}
+.motion-scene{padding:18px;background:linear-gradient(110deg,#102c54,#1c497d);color:#fff;border-radius:11px}
+.motion-scene .fx-course-meter{margin:0;max-width:none}
+.motion-result{display:flex;gap:18px;align-items:center;min-height:86px;margin-top:8px}
+.motion-result small{color:#dce6f5}
+.motion-result .fx-medallion{width:48px}
+@media(prefers-reduced-motion:no-preference){#properties .motion-row input:before{transition:transform .18s ease}}
+@media(forced-colors:active){#properties .motion-row input{appearance:auto}#properties .motion-row input:before{display:none}}
