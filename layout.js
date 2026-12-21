@@ -98,7 +98,7 @@
     const img=new Image();img.alt='Емблема';img.src=src;holder.classList.add('custom');holder.replaceChildren(img);
   }
   function render(p,config){
-    if(!p)return;
+    if(!p){window.DPU_BANNER?.mount(document.querySelector('.hero'),{});return;}
     const f=p.fields;
     mark('header .brand-mark',p.headerLogo);
     if(document.body.classList.contains('portal-page')){
@@ -152,7 +152,8 @@
         box.append(copy);section.append(box);
         if(!b.title&&!b.text&&!b.label)box.classList.add('only-photo');
       }
-      if(b.photo&&/^data:image\/(webp|png|jpeg);base64,/.test(b.photo)){
+      const isFilm=b.id==='hero'&&b.media!=='photo'&&window.DPU_BANNER;
+      if(!isFilm&&b.photo&&/^data:image\/(webp|png|jpeg);base64,/.test(b.photo)){
         const img=new Image();img.className='site-photo';img.alt=b.alt||'';img.src=b.photo;img.loading=b.id==='hero'?'eager':'lazy';
         if(b.id==='hero'&&b.position!=='wide'){
           section.querySelector('.hero-decoration').hidden=true;
@@ -168,6 +169,8 @@
       if(b.ink){section.style.setProperty('--block-ink',b.ink);section.classList.add('with-ink');}
       main.append(section);
     }
+    const banner=p.blocks.find(b=>b.id==='hero');
+    if(banner)window.DPU_BANNER?.mount(document.querySelector('.hero'),banner);
     if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
   window.DPU_LAYOUT={specs,slots,defaults,menuFor};

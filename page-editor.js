@@ -10,6 +10,9 @@
   const pair=content=>`<div class="pair">${content}</div>`;
   function combine(def,saved){
     const merged={...structuredClone(def),...structuredClone(saved||{}),fields:{...def.fields,...saved?.fields}};
+    const banner=merged.blocks.find(b=>b.id==='hero');
+    banner.media ||= 'campus';
+    banner.clip ||= '';
     const menu=window.DPU_LAYOUT.menuFor(merged);
     if(menu.length<=18){
       merged.menu=menu;
@@ -79,6 +82,29 @@
     function colours(b){
       return pair([['background','Фон'],['ink','Текст']].map(([key,label])=>`<div><label>${label}<input data-key="${key}" type="color" value="${h(b[key]||(key==='ink'?'#102b55':'#ffffff'))}"></label>${tools(key==='ink'?'resetInk':'resetBg',b[key]?'Повернути стандартний':'За замовчуванням','link')}</div>`).join(''));
     }
+    function bannerOptions(b){
+      const items=[['campus','Заставка ДПУ','12 секунд · без звуку'],['photo','Статичне фото','Зображення з комп’ютера'],
+        ['video','Своє відео','За посиланням'],['none','Без заставки','Лише текст і кнопки']];
+      const description=b.media==='campus'?'Відео повторюється автоматично. Щоб повернутися до фото, виберіть «Статичне фото».':
+        b.media==='video'?'Відео має бути доступним без входу. Вставте пряму адресу файла MP4 або WebM. Посилання на сторінку YouTube не підійде.':
+        b.media==='photo'?'Виберіть фото або залиште збережене. Положення можна змінити нижче.':'Зображення та відео залишаться в редакторі.';
+      return `<fieldset class="banner-options"><legend>Заставка на головній</legend><div class="banner-choices">
+        ${items.map(([v,label,hint])=>`<label><input type="radio" name="hero-media" data-key="media" value="${v}" ${b.media===v?'checked':''}><span>${label}<small>${hint}</small></span></label>`).join('')}
+        </div><p>${description}</p>
+        ${b.media==='video'?`<label>Пряме посилання на відео<input type="url" inputmode="url" data-key="clip" maxlength="2000" value="${h(b.clip)}" placeholder="https://example.org/video.mp4"></label>
+          <small>Файл і посилання будуть публічними. Не вставляйте приватні ключі. У разі помилки відобразиться збережене фото.</small>`:''}
+        ${b.media==='campus'?'<img class="campus-thumb" src="/assets/dpu-campus.webp" alt="Корпус ДПУ з українським прапором">':''}
+        <div class="actions">${tools('preview','Переглянути заставку')}${b.clip?tools('clearClip','Прибрати посилання','link'):''}</div>
+      </fieldset>`;
+    }
+    function ready(){
+      const hero=model.blocks.find(b=>b.id==='hero');
+      if(hero.media==='photo'&&!hero.photo){status('Додайте фото в розділі «Головний банер» або виберіть інший режим.',true);return false;}
+      if(hero.media==='video'&&!window.DPU_BANNER.address(hero.clip)){
+        status('Укажіть пряме HTTPS-посилання на відеофайл MP4 або WebM у розділі «Головний банер».',true);return false;
+      }
+      return true;
+    }
     function paint(){
       sidebar();meter();
       const panel=$('#properties');
@@ -86,10 +112,11 @@
       const b=target(),custom=b&&!slots.includes(b.id);
       const pre=active==='header'?tick('hideTop','Сховати верхню смугу',model.hideTop)+file('headerLogo','Окрема емблема шапки',model.headerLogo):
         active==='footer'?tick('hideFooter','Приховати підвал',model.hideFooter)+file('footerLogo','Окрема емблема підвалу',model.footerLogo):
-        active==='hero'?tick('hideDecoration','Приховати декоративні елементи',model.hideDecoration):'';
+        active==='hero'?bannerOptions(b):'';
       const settings=b?`<div class="line">${tick('hidden','Приховати розділ',b.hidden)}<div class="actions">${moves()}${custom?tools('removeBlock','Видалити','danger'):''}</div></div>
-        ${file('photo','Зображення з комп’ютера',b.photo)}
-        ${b.photo?pair(field('alt','Опис для озвучування',b.alt)+`<label>Положення<select data-key="position">${[['right',custom||b.id==='hero'?'Праворуч':'Після тексту'],['left',custom||b.id==='hero'?'Ліворуч':'Перед текстом'],['wide','На всю ширину']].map(([k,t])=>`<option value="${k}" ${b.position===k?'selected':''}>${t}</option>`).join('')}</select></label>`):''}
+        ${active!=='hero'||['photo','video'].includes(b.media)?file('photo',b.media==='video'?'Фото, якщо відео недоступне':'Зображення з комп’ютера',b.photo):''}
+        ${active==='hero'&&b.media==='photo'?tick('hideDecoration','Приховати декоративні елементи',model.hideDecoration):''}
+        ${b.photo&&(!b.media||b.media==='photo')?pair(field('alt','Опис для озвучування',b.alt)+`<label>Положення<select data-key="position">${[['right',custom||b.id==='hero'?'Праворуч':'Після тексту'],['left',custom||b.id==='hero'?'Ліворуч':'Перед текстом'],['wide','На всю ширину']].map(([k,t])=>`<option value="${k}" ${b.position===k?'selected':''}>${t}</option>`).join('')}</select></label>`):''}
         ${colours(b)}`:'';
       const inputs=custom?field('title','Заголовок',b.title,220)+field('text','Текст',b.text,16000,true)+pair(field('label','Підпис кнопки',b.label,90)+field('href','Адреса кнопки',b.href,1000))+tools('pin','Додати вкладку для цього розділу'):
         specs[active][1].map(([k,label])=>field(k,label,model.fields[k],k.endsWith('Url')?1000:6000,(model.fields[k]||'').length>64||model.fields[k]?.includes('\n'))).join('');
@@ -102,8 +129,12 @@
       const el=e.target,k=el.dataset.key,row=el.closest('[data-menu]');
       if(!k)return;
       const obj=row?model.menu[+row.dataset.menu]:['hideDecoration','hideTop','hideFooter'].includes(k)?model:
-        ['hidden','alt','position','background','ink','title','text','label','href'].includes(k)?target():model.fields;
+        ['hidden','alt','position','background','ink','title','text','label','href','media','clip'].includes(k)?target():model.fields;
       obj[k]=el.type==='checkbox'?el.checked:el.value;
+      if(k==='media'){
+        if(!window.DPU_BANNER.address(obj.clip))obj.clip='';
+        paint();$('[data-key=media]:checked').focus({preventScroll:true});
+      }
       if(k==='title'||k==='hidden')sidebar();
       if(el.type==='color')el.parentElement.nextElementSibling.textContent='Повернути стандартний';
       mark();
@@ -132,13 +163,14 @@
     }
     async function store(stateName){
       const discard=stateName==='discard',publish=stateName==='publish';
+      if(!discard&&!ready())return;
       if(!discard&&size()>1350000){status('Зменште обсяг фотографій перед збереженням.',true);return;}
       if(!discard&&model.menu.some(m=>!m.label.trim()||!m.href.trim())){status('Укажіть назву та адресу кожної вкладки.',true);return;}
       if(publish&&model.menu.some(m=>m.href.startsWith('#')&&!model.blocks.some(b=>'#'+b.id===m.href&&!b.hidden))){
         status('У меню є посилання на прихований або відсутній розділ. Перевірте вкладки.',true);return;
       }
       if(discard&&!confirm('Видалити чернетку й повернутися до опублікованої сторінки?'))return;
-      if(publish&&!confirm('Сторінку й завантажені фото бачитимуть усі відвідувачі. Опублікувати зараз?'))return;
+      if(publish&&!confirm('Сторінку, фото й посилання на відео бачитимуть усі відвідувачі. Опублікувати зараз?'))return;
       pending=true;root.inert=true;status('Записуємо та перевіряємо дані…');
       try{
         const result=await api({action:'page',state:stateName,version:state.version,page:discard?undefined:model});
@@ -159,7 +191,8 @@
       const el=button.closest('[data-menu]'),b=target();
       const list=el?model.menu:model.blocks,idx=el?Number(el.dataset.menu):list.indexOf(b);
       switch(edit){
-        case 'preview':preview();return;
+        case 'preview':if(ready())preview();return;
+        case 'clearClip':b.clip='';break;
         case 'finish':$('dialog').close();return;
         case 'phone':$('iframe').classList.toggle('narrow');return;
         case 'saveDraft':return store('draft');

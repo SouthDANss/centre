@@ -649,3 +649,29 @@ test('Сторінка «Мої програми» повертає тільки
   assert.equal(pending.programs.length,1);
   assert.deepEqual(pending.items,[]);
 });
+
+test('Головний банер зберігає фото при зміні режиму й підтримує попередні макети',()=>{
+  const data=sample(),b=data.blocks[0];
+  b.photo='data:image/jpeg;base64,/9j/AA==';
+  const read=()=>decodePage(encodePage(cleanPage(data))).blocks[0];
+  assert.equal(read().media,'campus');
+  b.clip='https://assets.example.org/intro.mp4?version=3';
+  for(const mode of ['video','photo','none','campus']){
+    b.media=mode;
+    const result=read();
+    assert.equal(result.media,mode);
+    assert.equal(result.clip,b.clip);
+    assert.equal(result.photo,b.photo);
+  }
+});
+test('Банер відхиляє непридатні відеопосилання, невідомі режими та порожнє фото',()=>{
+  const data=sample(),b=data.blocks[0];
+  for(const m of ['banner','photo','video']){
+    b.media=m;assert.throws(()=>cleanPage(data));
+  }
+  for(const clip of ['http://a.example/b.mp4','https://a.example/b.mp4/test','javascript:alert(1)','https://youtube.com/watch?v=clip.mp4','https://name:pass@a.example/b.mp4']){
+    b.clip=clip;assert.throws(()=>cleanPage(data));
+  }
+  b.clip='https://a.example/test.WebM';
+  assert.equal(cleanPage(data).blocks[0].clip,b.clip);
+});
