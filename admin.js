@@ -205,7 +205,7 @@
       show=group=>{const a=group[0];return `<div class="row"><div><b>${h(a.name)}</b> · ${h(a.email)}<small>${h([a.org,a.phone].filter(Boolean).join(' · '))}</small><small>Заявок — ${group.length} · Зараховано — ${group.filter(x=>x.status==='Зараховано').length}</small></div>${button('Картка слухача','person',a.id)}</div>`;};
     }else if(section==='courses'){
       list=data.courses.filter(c=>matches(c.title,c.category,c.format)&&(!filter||c.status.toLowerCase()===filter));
-      show=c=>`<div class="row"><div>${status(c.status==='hidden'?'Прихована':c.dates?.closed?'Реєстрацію завершено':'Активна')} <b>${h(c.title)}</b>${c.dates?`<small>Реєстрація до ${short(c.dates.close)} включно · навчання ${short(c.dates.from)} — ${short(c.dates.to)}${c.intake.self?' · автоматичні заяви':''}</small>`:''}<small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div><div class="study-actions">${button('Тести','learn',c.id)}${button('Редагувати','course',c.id)}</div></div>`;
+      show=c=>`<div class="row"><div>${status(c.status==='hidden'?'Прихована':c.dates?.closed?'Реєстрацію завершено':'Активна')} <b>${h(c.title)}</b>${c.dates?`<small>Реєстрація до ${short(c.dates.close)} включно · навчання ${short(c.dates.from)} — ${short(c.dates.to)}${c.intake.self?' · автоматичні заяви':''}</small>`:''}<small>${h([c.category,c.hours,c.format,money(c.price),'Матеріалів — '+c.materials.length].filter(Boolean).join(' · '))}</small></div><div class="study-actions">${button('Теми й тести','learn',c.id)}${button('Редагувати','course',c.id)}</div></div>`;
     }else{
       list=data.posts.filter(p=>matches(p.title,p.body)&&(!filter||p.state===filter));
       show=p=>`<div class="row"><div>${status(p.state==='published'?'Опубліковано':'Чернетка')} <b>${h(p.title)}</b><small>${h(date(p.created))} · ${h(p.body.slice(0,150))}</small></div>${button('Редагувати','post',p.id)}</div>`;
@@ -281,7 +281,7 @@
   }
   function moduleHTML(m={}){
     return `<section class="module">
-      <div class="pair">${select('kind','Тип',[['video','Відео'],['test','Тест у Google Формі'],['link','Документ або посилання'],['text','Текст']],m.kind)}
+      <div class="pair">${select('kind','Тип',[['video','Відео'],...(m.kind==='test'?[['test','Архівне посилання на форму']]:[]),['link','Документ або посилання'],['text','Текст']],m.kind)}
       ${select('access','Хто бачить',[['enrolled','Зараховані слухачі'],['public','Усі відвідувачі']],m.access)}</div>
       ${field('caption','Назва матеріалу',m.title,160,'required')}
       <div class="source">${field('url','Посилання',m.url,2000,'type="url" placeholder="https://" required')}<small></small></div>
@@ -292,7 +292,7 @@
     const kind=el.querySelector('[name=kind]').value;
     el.querySelector('.copy').hidden=el.querySelector('textarea').disabled=kind!=='text';
     el.querySelector('.source').hidden=el.querySelector('[name=url]').disabled=kind==='text';
-    el.querySelector('small').textContent=kind==='test'?'Повне посилання для респондентів із /viewform відкриється в кабінеті. Скорочене forms.gle відкриється окремо.':
+    el.querySelector('small').textContent=kind==='test'?'Ця форма прихована від слухачів. Перенесіть запитання у «Тести й сертифікати».':
       kind==='video'?'Додайте YouTube, Vimeo, Google Диск або пряме посилання MP4 / WebM. Перевірте доступ до перегляду.':'Документ, презентація чи інший ресурс за посиланням HTTPS.';
   }
   function coverInput(c){
@@ -355,7 +355,7 @@
       ${area('description','Про програму',v.description,9500,false,5)}
       ${area('audience','Для кого',v.audience,1600)}
       ${area('results','Результати навчання',v.results,4000)}
-      <div class="rule stack"><h3>Матеріали програми</h3><p>Для видачі сертифіката створіть тест у розділі «Тести й сертифікати». Google Форми тут слугують лише додатковими матеріалами.</p><p>Зараховані слухачі матимуть доступ до матеріалів і після закриття набору. Зовнішні сервіси мають власні налаштування доступу.</p>
+      <div class="rule stack"><h3>Матеріали програми</h3><p>Тут зберігаються спільні матеріали всіх наборів. Теми й тести для окремої групи створюйте в розділі «Тести й сертифікати».</p><p>Зараховані слухачі матимуть доступ до матеріалів і після закриття набору. Зовнішні сервіси мають власні налаштування доступу.</p>
       <div><div id="modules">${(v.materials||[]).map(moduleHTML).join('')}</div>${button('＋ Додати матеріал','module')}</div></div>
       <div class="rule stack">${select('status','Публікація',[['hidden','Прихована · набір закрито'],['active','На сайті · відкрити набір']],v.status==='closed'?'active':v.status?.toLowerCase())}
       <label class="check"><input type="checkbox" name="featured" ${v.featured?'checked':''}>Показати позначку «Рекомендовано»</label></div>${save('Зберегти програму')}`,

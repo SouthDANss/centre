@@ -13,7 +13,19 @@
   const auth = firebase.auth();
   auth.languageCode='uk';
   let revision=0, renderedUid;
-  let signingIn=false;
+  let signingIn=false,openLearning;
+  const onPrograms=()=>window.location?.hash==='#programs';
+  function section(){
+    const studying=onPrograms();
+    $('#programPane').hidden=!studying;
+    $('#accountPane').hidden=studying;
+    $('#accountTab').setAttribute('aria-current',studying?'false':'page');
+    $('#programTab').setAttribute('aria-current',studying?'page':'false');
+    $('#welcomeName').textContent=studying?'Мої програми':'Заявки та оплата';
+    if($('#refreshAccount'))$('#refreshAccount').textContent=studying?'Оновити програми':'Оновити заявки';
+    if(studying&&openLearning)openLearning();
+  }
+  window.addEventListener?.('hashchange',section);
   const signInButton=$('#signInButton');
 
   // A delayed result from a previous session must never be displayed after sign-out.
@@ -88,6 +100,8 @@
     if (user && user.emailVerified && !dashboard.hidden && $('#accountEmail').textContent===user.email && renderedUid===user.uid) return;
     revision++;
     renderedUid=user?.uid;
+    openLearning=null;
+    $('#programPane').replaceChildren();
     $("#personalDocs")?.replaceChildren();
     message.textContent='';
     $('#firstVisit').hidden=!!user;
@@ -146,6 +160,10 @@
   }
   async function loadEnrollments(user) {
     const request=++revision;
+    openLearning=null;
+    const pane=$('#programPane');
+    pane.innerHTML='<div class="portal-card">Завантаження програм…</div>';
+    section();
     const list = $('#enrollmentList'); list.innerHTML = '<div class="portal-card">Завантаження реєстрацій…</div>';
     try {
       const token = await within(user.getIdToken(),12000);
@@ -157,10 +175,32 @@
       if (!isCurrent(request,user)) return;
       if($('#adminLink'))$('#adminLink').hidden=!(response.ok && data.canAdmin);
       if (!response.ok) {
-        list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
+        pane.innerHTML=list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
         return;
       }
       const docs=$("#personalDocs");if(docs&&window.DPUContracts){const root=document.createElement("div");docs.replaceChildren(root);window.DPUContracts(root,user);}
+      const programs=(data.enrollments||[]).filter(a=>a.enrolled);
+      openLearning=()=>{
+        openLearning=null;
+        if(!programs.length){
+          pane.innerHTML='<div class="lr lr-box lr-grid"><h3>Ще немає підтверджених зарахувань</h3><p>Програма з’явиться тут, коли Центр підтвердить зарахування. Переглянути статус заявки можна у вкладці «Кабінет».</p><a class="refresh" href="#account">До моїх заявок →</a></div>';
+          return;
+        }
+        if(!window.DPULearn){pane.textContent='Не вдалося відкрити навчання. Перезавантажте сторінку.';return;}
+        const root=document.createElement('div');
+        pane.replaceChildren(root);
+        window.DPULearn.learner(root,user.uid,async body=>{
+          const token=await within(user.getIdToken(),12000);
+          if(!isCurrent(request,user))throw Error();
+          const response=await fetch('/api/learning',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+            body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(33000)});
+          const result=await response.json();
+          if(!isCurrent(request,user))throw Error();
+          if(!response.ok)throw Error(result.error);
+          return result;
+        },programs);
+      };
+      section();
       if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
       list.onsubmit=e=>sendTransfer(e,user,data.enrollments,request);
       list.innerHTML = data.enrollments.map(item => {
@@ -168,21 +208,11 @@
         const paid = /^(оплачено|сплачено)$/i.test(payment);
         const invoiceHref = safeHttpsUrl(item.invoiceUrl);
         const invoice = invoiceHref ? `<a class="invoice-link" href="${escapeHtml(invoiceHref)}" target="_blank" rel="noopener noreferrer">Відкрити рахунок ↗</a>` : item.invoice || paid || /^(безоплатно|не потребує оплати)$/i.test(payment) ? '' : '<span class="portal-note">Рахунок ще не виставлено. До отримання рахунку не сплачуйте кошти.</span>';
-        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3>${item.dates?`<p>Навчання <strong>${shortDate(item.dates.from)} — ${shortDate(item.dates.to)}</strong></p>`:''}<div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${transfer(item)}${window.DPU_UI?.resources(item.materials)||""}<div data-study="${escapeHtml(item.applicationId)}"></div></article>`;
+        return `<article class="enrollment-card"><h3>${escapeHtml(item.programTitle || 'Навчальна програма')}</h3>${item.dates?`<p>Навчання <strong>${shortDate(item.dates.from)} — ${shortDate(item.dates.to)}</strong></p>`:''}<div class="enrollment-meta">Заявка: ${escapeHtml(item.createdAt || '—')} · № ${escapeHtml(item.applicationId || '—')}</div><div class="enrollment-statuses"><span class="status-pill ${paid?'paid':'pending'}">Оплата: ${escapeHtml(payment)}</span><span class="status-pill">Зарахування: ${escapeHtml(item.enrollmentStatus || 'На розгляді')}</span></div>${item.invoiceNumber?`<p><strong>Рахунок №</strong> ${escapeHtml(item.invoiceNumber)}</p>`:''}${item.amount?`<p><strong>${paid?'Сплачено':item.invoiceNumber?'Сума рахунку':'Вартість навчання'}</strong> ${escapeHtml(item.amount)}</p>`:''}${invoice}${window.DPU_UI?.bill(item)||""}${transfer(item)}</article>`;
       }).join('');
-      if(window.DPULearn&&list.querySelectorAll)window.DPULearn.learner(list,user.uid,async body=>{
-        const token=await within(user.getIdToken(),12000);
-        if(!isCurrent(request,user))throw Error();
-        const response=await fetch('/api/learning',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-          body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(33000)});
-        const result=await response.json();
-        if(!isCurrent(request,user))throw Error();
-        if(!response.ok)throw Error(result.error);
-        return result;
-      });
     } catch (_) {
       if (!isCurrent(request,user)) return;
-      list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
+      pane.innerHTML=list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
     }
   }
   function friendlyError(err) { const map={'auth/timeout':'Сервер довго не відповідає. Перевірте з’єднання та повторіть спробу.','auth/wrong-password':'Неправильна електронна пошта або пароль.','auth/invalid-credential':'Неправильна електронна пошта або пароль.','auth/user-not-found':'Неправильна електронна пошта або пароль.','auth/too-many-requests':'Забагато спроб. Спробуйте пізніше.','auth/network-request-failed':'Помилка мережі. Перевірте підключення.'}; return map[err.code] || 'Сталася помилка. Спробуйте знову.'; }

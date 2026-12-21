@@ -31,7 +31,15 @@ async function browser(path){
     if(url==='/api/catalog')return Response.json(config);
     if(url==='/api/page')return Response.json({page:layout.published});
     assert.equal(o.headers.Authorization,'Bearer mock-token');
-    if(url==='/api/portal')return Response.json({canAdmin:true,enrollments:[{programTitle:'Курс',invoice:app.invoice,invoiceNumber:'XX',amount:'500 грн'}]});
+    if(url==='/api/portal')return Response.json({canAdmin:true,enrollments:[
+      {applicationId:'A1',enrolled:true,programTitle:'Курс',invoice:app.invoice,invoiceNumber:'XX',amount:'500 грн'},
+      {applicationId:'A2',enrolled:false,programTitle:'Ще розглядається'}]});
+    if(url==='/api/learning'){
+      assert.equal(JSON.parse(o.body).action,'mine');
+      return Response.json({items:[{app:'A1',now:Date.now(),starts:'2026-01-01',opens:'2026-01-02',open:true,
+        topics:[{title:'Моя тема',body:'Матеріал заняття',links:[]}],tests:[{title:'Контроль',from:Date.parse('2026-01-01T22:00Z'),
+          open:true,minutes:15,used:0,max:3,count:1,threshold:60}]}]});
+    }
     if(!o.body)return Response.json(url.includes('view=page')?layout:snapshot);
     const body=JSON.parse(o.body);writes.push(body);
     if(body.action==='page'){
@@ -119,6 +127,20 @@ home.w.close();
 const portal=await browser('portal');
 portal.fill('#email',snapshot.email);portal.fill('#password','mock-pass');await portal.click('#signInButton');
 assert.equal(portal.$('#adminLink').hidden,false);
-assert.match(portal.$('.bill').textContent,/Реквізити/);portal.w.close();
+assert.match(portal.$('.bill').textContent,/Реквізити/);
+assert.equal(portal.$('#programPane').hidden,true);
+assert.equal(portal.$('#accountPane').querySelector('[data-study],.learning'),null);
+await portal.click('#programTab');
+assert.equal(portal.$('#accountPane').hidden,true);
+assert.equal(portal.$('#programPane').hidden,false);
+const room=portal.$('#programPane').textContent;
+assert.doesNotMatch(room,/Ще розглядається|Реквізити/);
+assert.ok(room.indexOf('Моя тема')>=0&&room.indexOf('Моя тема')<room.lastIndexOf('Підсумкове тестування'));
+assert.match(portal.$('[data-study]').textContent,/02.01.2026, 00:00.*Без кінцевого терміну.*15 хв/s);
+assert.equal(portal.$('[data-study]').querySelector('iframe'),null);
+assert.match(portal.$('[data-go=start]').textContent,/Розпочати/);
+await portal.click('#accountTab');assert.equal(portal.$('#programPane').hidden,true);
+await portal.click('#logoutBtn');assert.equal(portal.$('#programPane').textContent,'');
+portal.w.close();
 assert.deepEqual(errors,[]);
 console.log('Admin, learner and public pages passed DOM interaction tests.');
