@@ -66,8 +66,17 @@
     const menu=Array.from(doc.querySelectorAll('#mainNav a')).map(a=>({label:value(a,'main'),href:a.getAttribute('href'),button:a.classList.contains('nav-cta')}));
     return {fields,menu,blocks:slots.map(id=>({id})),footerLogo:'',headerLogo:''};
   }
+  // Published layouts predating the separate classroom have no entry for it.
+  function menuFor(page){
+    const menu=page.menu.map(m=>m.href==='/portal#programs'?{...m,href:'/my-programs'}:{...m});
+    if(page.fields?.programsMenuVersion||menu.some(m=>m.href==='/my-programs'))return menu;
+    const catalog=menu.findIndex(m=>m.href==='#catalog'&&!m.button);
+    const cta=menu.findIndex(m=>m.button);
+    menu.splice(catalog>=0?catalog+1:cta>=0?cta:menu.length,0,{href:'/my-programs',label:'Мої програми',button:false});
+    return menu;
+  }
   function target(v){
-    if(/^(#[-\w]+|\/(?:portal|admin|oferta)?(?:#[\w-]+)?|mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}|tel:\+?[\d -]{6,30})$/i.test(v))return v;
+    if(/^(#[-\w]+|\/(?:portal|admin|oferta|my-programs)?(?:#[\w-]+)?|mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}|tel:\+?[\d -]{6,30})$/i.test(v))return v;
     try{const u=new URL(v);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
     return '#';
   }
@@ -93,7 +102,10 @@
     const f=p.fields;
     mark('header .brand-mark',p.headerLogo);
     if(document.body.classList.contains('portal-page')){
-      const map={browserPortal:'title',portalTab:'title',brand:'.brand-copy strong',subtitle:'.brand-copy small',institution:'.portal-main .section-kicker',portalName:'h1',portalNote:'.portal-lead',portalLogin:'[data-tab=login]',portalReset:'[data-tab=reset]',portalButton:'#signInButton',portalHelp:'#firstVisit h2',portalRefresh:'#refreshAccount',portalHome:'.portal-nav a',portalLogout:'#logoutBtn',portalPayment:'.portal-note',adminTitle:'.footer-bottom>a'};
+      const map={browserPortal:'title',portalTab:'title',brand:'.brand-copy strong',subtitle:'.brand-copy small',institution:'.portal-main .section-kicker',portalName:'h1',portalNote:'.portal-lead',portalLogin:'[data-tab=login]',portalReset:'[data-tab=reset]',portalButton:'#signInButton',portalHelp:'#firstVisit h2',portalRefresh:'#refreshAccount',portalHome:'.portal-nav a[href="/"]',portalLogout:'#logoutBtn',portalPayment:'.portal-note',adminTitle:'.footer-bottom>a'};
+      if(document.querySelector('#programPane')){
+        for(const k of ['browserPortal','portalTab','portalName','portalNote','portalButton','portalHelp','portalRefresh'])delete map[k];
+      }
       for(const [key,selector] of Object.entries(map)){
         const el=document.querySelector(selector);
         if(el&&f[key])write(el,f[key]);
@@ -111,7 +123,7 @@
     document.querySelector('.hero-decoration').hidden=p.hideDecoration;
     const nav=document.querySelector('#mainNav');
     nav.replaceChildren();
-    for(const item of p.menu){
+    for(const item of menuFor(p)){
       const a=document.createElement('a');a.href=target(item.href);a.textContent=item.label;
       if(item.button){a.className='nav-cta';a.append(' ↗');}
       nav.append(a);
@@ -121,7 +133,7 @@
       const spacious=innerWidth>680;
       const bar=nav.closest('header');
       bar.classList.remove('compact-menu');
-      if(spacious&&(nav.scrollWidth+bar.querySelector('.brand').scrollWidth+48>nav.parentElement.clientWidth||nav.offsetHeight>78))bar.classList.add('compact-menu');
+      if(spacious&&(nav.scrollWidth+bar.querySelector('.brand').scrollWidth+24>nav.parentElement.clientWidth||nav.offsetHeight>78))bar.classList.add('compact-menu');
     };
     checkWidth();document.fonts?.ready.then(checkWidth);window.addEventListener('resize',checkWidth);
     const main=document.querySelector('main');
@@ -158,7 +170,7 @@
     }
     if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
-  window.DPU_LAYOUT={specs,slots,defaults};
+  window.DPU_LAYOUT={specs,slots,defaults,menuFor};
   if(!document.querySelector('#mainNav,.portal-page'))return;
   const preview=location.search==='?preview=1'&&window.frameElement?.dpuPreview;
   const loading=preview?Promise.resolve(preview):fetch('/api/page',{signal:AbortSignal.timeout(16000)}).then(r=>r.ok?r.json():null).then(r=>r?.page).catch(()=>null);

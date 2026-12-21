@@ -31,12 +31,14 @@ async function browser(path){
     if(url==='/api/catalog')return Response.json(config);
     if(url==='/api/page')return Response.json({page:layout.published});
     assert.equal(o.headers.Authorization,'Bearer mock-token');
+    if(url==='/api/portal')assert.equal(path,'portal');
     if(url==='/api/portal')return Response.json({canAdmin:true,enrollments:[
       {applicationId:'A1',enrolled:true,programTitle:'Курс',invoice:app.invoice,invoiceNumber:'XX',amount:'500 грн'},
       {applicationId:'A2',enrolled:false,programTitle:'Ще розглядається'}]});
     if(url==='/api/learning'){
       assert.equal(JSON.parse(o.body).action,'mine');
-      return Response.json({items:[{app:'A1',now:Date.now(),starts:'2026-01-01',opens:'2026-01-02',open:true,
+      assert.equal(path,'my-programs');
+      return Response.json({programs:[{applicationId:'A1',programTitle:'Курс',materials:[]}],items:[{app:'A1',now:Date.now(),starts:'2026-01-01',opens:'2026-01-02',open:true,
         topics:[{title:'Моя тема',body:'Матеріал заняття',links:[]}],tests:[{title:'Контроль',from:Date.parse('2026-01-01T22:00Z'),
           open:true,minutes:15,used:0,max:3,count:1,threshold:60}]}]});
     }
@@ -111,7 +113,14 @@ await click('#reload');await click('[data-part=hero]');
 assert.equal($('[data-key=headline]').value,'Нове гасло');
 await click('[data-edit=publish]');assert.equal(layout.published?.menu.at(-1).label,'Розклад занять',$('#editStatus').textContent);
 await click('.rail [data-logout]');assert.equal($('#desk').hidden,true);w.close();
+// Simulate the live saved menu from before the classroom had its own URL.
+assert.equal(layout.published.menu.filter(m=>m.href==='/my-programs').length,1);
+layout.published.menu=layout.published.menu.filter(m=>m.href!=='/my-programs');
+delete layout.published.fields.programsMenuVersion;
 const home=await browser('index');
+assert.equal(home.$('#mainNav a[href="/my-programs"]').textContent,'Мої програми');
+assert.equal(home.$('#mainNav a[href="/my-programs"]').previousElementSibling.getAttribute('href'),'#catalog');
+assert.equal(home.$('#mainNav a[href="/portal"]').textContent,'Кабінет слухача');
 assert.match(home.$('h1').textContent,/Нове гасло/);
 assert.equal(home.$('.story p').textContent,'<b>Текст</b>');assert.equal(home.$('.story p').children.length,0);
 assert.match(home.$('#mainNav').textContent,/Розклад занять/);
@@ -128,19 +137,20 @@ const portal=await browser('portal');
 portal.fill('#email',snapshot.email);portal.fill('#password','mock-pass');await portal.click('#signInButton');
 assert.equal(portal.$('#adminLink').hidden,false);
 assert.match(portal.$('.bill').textContent,/Реквізити/);
-assert.equal(portal.$('#programPane').hidden,true);
-assert.equal(portal.$('#accountPane').querySelector('[data-study],.learning'),null);
-await portal.click('#programTab');
-assert.equal(portal.$('#accountPane').hidden,true);
-assert.equal(portal.$('#programPane').hidden,false);
-const room=portal.$('#programPane').textContent;
+assert.equal(portal.w.document.querySelector('#programPane,#programTab,.account-nav,[data-study]'),null);
+portal.w.close();
+const classroom=await browser('my-programs');
+assert.equal(classroom.w.document.querySelector('#accountPane,#enrollmentList,#personalDocs,.account-nav'),null);
+assert.equal(classroom.$('h1').textContent,'Мої програми');
+classroom.fill('#email',snapshot.email);classroom.fill('#password','mock-pass');await classroom.click('#signInButton');
+assert.equal(classroom.$('#dashboard').hidden,false);
+const room=classroom.$('#programPane').textContent;
 assert.doesNotMatch(room,/Ще розглядається|Реквізити/);
 assert.ok(room.indexOf('Моя тема')>=0&&room.indexOf('Моя тема')<room.lastIndexOf('Підсумкове тестування'));
-assert.match(portal.$('[data-study]').textContent,/02.01.2026, 00:00.*Без кінцевого терміну.*15 хв/s);
-assert.equal(portal.$('[data-study]').querySelector('iframe'),null);
-assert.match(portal.$('[data-go=start]').textContent,/Розпочати/);
-await portal.click('#accountTab');assert.equal(portal.$('#programPane').hidden,true);
-await portal.click('#logoutBtn');assert.equal(portal.$('#programPane').textContent,'');
-portal.w.close();
+assert.match(classroom.$('[data-study]').textContent,/02.01.2026, 00:00.*Без кінцевого терміну.*15 хв/s);
+assert.equal(classroom.$('[data-study]').querySelector('iframe'),null);
+assert.match(classroom.$('[data-go=start]').textContent,/Розпочати/);
+await classroom.click('#logoutBtn');assert.equal(classroom.$('#programPane').textContent,'');
+classroom.w.close();
 assert.deepEqual(errors,[]);
 console.log('Admin, learner and public pages passed DOM interaction tests.');

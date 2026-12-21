@@ -30,3 +30,16 @@ section[id]{scroll-margin-top:88px}.nav-login{color:var(--navy);border-bottom:2p
 .course-calendar{display:grid;gap:5px;background:#f2f6fa;border-left:3px solid var(--accent,#d6ae58);padding:11px 13px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.45;color:#203c65;margin:0 0 14px}
 #modalMeta .course-calendar{flex-basis:100%;margin:6px 0 0}
 #modalMeta .course-calendar span{background:transparent;padding:0;font-weight:400;display:block}
+
+/* Keep the catalog and the learner's own programs distinct in the main menu. */
+@media(min-width:1031px){
+ #mainNav{gap:clamp(13px,calc(9vw - 87px),24px)}
+ .site-header:not(.compact-menu) #mainNav{flex-shrink:0}
+}
+#mainNav>a[href="/my-programs"]:not(.nav-cta){color:var(--navy);font-weight:800;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:6px}
+#mainNav>a[href="/my-programs"]:not(.nav-cta):hover{color:var(--blue);text-decoration-color:currentColor}
+@media(min-width:1031px) and (max-width:1150px){
+ #mainNav{gap:13px;font-size:10px}
+ #mainNav .nav-cta{padding:12px}
+ .header-inner .brand-copy small{font-size:9px}
+}

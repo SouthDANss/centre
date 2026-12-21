@@ -8,7 +8,15 @@
   const title=b=>specs[b.id]?.[0]||b.title||'Новий розділ';
   const file=(k,label,url)=>`<div class="sub"><label>${label}<input type="file" data-file="${k}" accept="image/png,image/jpeg,image/webp"></label>${url?`<div class="line"><img class="thumbnail" src="${h(url)}" alt="">${tools('removeImg','Прибрати зображення','danger')}</div>`:''}</div>`;
   const pair=content=>`<div class="pair">${content}</div>`;
-  const combine=(def,saved)=>!saved?structuredClone(def):{...structuredClone(def),...structuredClone(saved),fields:{...def.fields,...saved.fields}};
+  function combine(def,saved){
+    const merged={...structuredClone(def),...structuredClone(saved||{}),fields:{...def.fields,...saved?.fields}};
+    const menu=window.DPU_LAYOUT.menuFor(merged);
+    if(menu.length<=18){
+      merged.menu=menu;
+      merged.fields.programsMenuVersion='1';
+    }
+    return merged;
+  }
   async function picture(f,small){
     if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>12000000)throw Error('Оберіть PNG, JPEG або WebP до 12 МБ.');
     const img=await createImageBitmap(f);
@@ -61,7 +69,7 @@
         tab('footer','Контакти та підвал')+tab('portal','Кабінет слухача');
     }
     function menuHTML(){
-      const links=[...model.blocks.filter(b=>!b.hidden).map(b=>[title(b),'#'+b.id]),['Кабінет слухача','/portal'],['Головна','/']];
+      const links=[...model.blocks.filter(b=>!b.hidden).map(b=>[title(b),'#'+b.id]),['Мої програми','/my-programs'],['Кабінет слухача','/portal'],['Головна','/']];
       return `<h2>Вкладки меню</h2><p>Виберіть розділ або вставте повну адресу HTTPS. Порядок кнопок можна змінювати. Нові розділи сторінки доступні у списку.</p>
         ${model.menu.map((m,i)=>`<div class="module" data-menu="${i}">${pair(field('label','Назва',m.label,72)+field('href','Адреса вкладки',m.href,1000))}
         <label>Прив’язати до розділу<select data-dest><option value="">Обрати розділ…</option>${links.map(([name,key])=>`<option value="${h(key)}">${h(name)}</option>`).join('')}</select></label>

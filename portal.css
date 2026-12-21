@@ -28,15 +28,11 @@
 .payment-form input[type=checkbox]{flex:none;width:18px;height:18px;margin:3px 0 0;accent-color:var(--navy)}
 .payment-form button{justify-self:start;border:0;cursor:pointer}
 .payment-form [role=status]{color:#963512}.payment-form [role=status]:empty{display:none}
-.account-nav{display:flex;gap:clamp(20px,4vw,42px);border-bottom:1px solid #cdd9e7;margin:0 0 26px}
-.account-nav a{color:#4f6480;font-weight:700;padding:12px 2px 14px;text-decoration:none;font-size:16px;border-bottom:3px solid transparent;margin-bottom:-1px}
-.account-nav a[aria-current=page]{font-weight:800;color:var(--navy);border-color:var(--gold,#d5ad58)}
-.account-nav a:hover{color:var(--navy);border-color:#b7c9df}
 #dashboard [hidden]{display:none!important}
 .portal-main:has(#dashboard:not([hidden])){padding-top:34px}
 .portal-main:has(#dashboard:not([hidden])) .portal-lead,.portal-main:has(#dashboard:not([hidden])) .auth-layout,.portal-main:has(#dashboard:not([hidden])) .dashboard-heading>div:first-child{display:none}
 .portal-main:has(#dashboard:not([hidden])) h1{font-size:clamp(31px,5vw,50px)}
-#dashboard .dashboard-heading{margin:0 0 14px}
+#dashboard .dashboard-heading{margin:0 0 24px}
 #dashboard .account-tools{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;width:100%}
 #dashboard .account-email{margin:0 auto 0 0}
-@media(max-width:600px){.account-nav a{font-size:15px}#dashboard .account-tools{font-size:13px}#dashboard .account-email{width:100%}}
+@media(max-width:600px){#dashboard .account-tools{font-size:13px}#dashboard .account-email{width:100%}}

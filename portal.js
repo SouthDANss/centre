@@ -1,4 +1,8 @@
 (async () => {
+  // Keep bookmarks and links sent before the classroom was moved.
+  const legacy=()=>window.location?.hash==='#programs'&&!document.querySelector('#programPane');
+  if(legacy())return window.location.replace('/my-programs');
+  window.addEventListener?.('hashchange',()=>{if(legacy())window.location.replace('/my-programs');});
   const pending = document.querySelectorAll('#authCard button,#authCard input');
   pending.forEach(el=>el.disabled=true);
   const cfg = await window.DPU_CONFIG_READY || {};
@@ -13,19 +17,8 @@
   const auth = firebase.auth();
   auth.languageCode='uk';
   let revision=0, renderedUid;
-  let signingIn=false,openLearning;
-  const onPrograms=()=>window.location?.hash==='#programs';
-  function section(){
-    const studying=onPrograms();
-    $('#programPane').hidden=!studying;
-    $('#accountPane').hidden=studying;
-    $('#accountTab').setAttribute('aria-current',studying?'false':'page');
-    $('#programTab').setAttribute('aria-current',studying?'page':'false');
-    $('#welcomeName').textContent=studying?'Мої програми':'Заявки та оплата';
-    if($('#refreshAccount'))$('#refreshAccount').textContent=studying?'Оновити програми':'Оновити заявки';
-    if(studying&&openLearning)openLearning();
-  }
-  window.addEventListener?.('hashchange',section);
+  let signingIn=false;
+  const programPane=$('#programPane');
   const signInButton=$('#signInButton');
 
   // A delayed result from a previous session must never be displayed after sign-out.
@@ -100,13 +93,12 @@
     if (user && user.emailVerified && !dashboard.hidden && $('#accountEmail').textContent===user.email && renderedUid===user.uid) return;
     revision++;
     renderedUid=user?.uid;
-    openLearning=null;
-    $('#programPane').replaceChildren();
+    programPane?.replaceChildren();
     $("#personalDocs")?.replaceChildren();
     message.textContent='';
     $('#firstVisit').hidden=!!user;
     if (user) $('#password').value='';
-    $('#enrollmentList').replaceChildren();
+    $('#enrollmentList')?.replaceChildren();
     $('#accountEmail').textContent='';
     if($('#adminLink'))$('#adminLink').hidden=true;
     $('#verification').hidden=true;
@@ -116,7 +108,7 @@
     }
     if (!user) { authCard.hidden = false; dashboard.hidden = true; $('#logoutBtn').hidden = true; return; }
     authCard.hidden = true; dashboard.hidden = false; $('#logoutBtn').hidden = false;
-    $('#accountEmail').textContent = user.email || ''; $('#welcomeName').textContent = window.DPU_COPY?.portalCourses || 'Мої навчальні програми';
+    $('#accountEmail').textContent = user.email || '';
     return loadEnrollments(user);
   }
   const shortDate=s=>s?.split('-').reverse().join('.');
@@ -160,10 +152,21 @@
   }
   async function loadEnrollments(user) {
     const request=++revision;
-    openLearning=null;
-    const pane=$('#programPane');
-    pane.innerHTML='<div class="portal-card">Завантаження програм…</div>';
-    section();
+    if(programPane){
+      const root=document.createElement('div');
+      programPane.replaceChildren(root);
+      if(!window.DPULearn){root.textContent='Не вдалося відкрити навчання. Перезавантажте сторінку.';return;}
+      return window.DPULearn.learner(root,user.uid,async body=>{
+        const token=await within(user.getIdToken(),12000);
+        if(!isCurrent(request,user))throw Error();
+        const response=await fetch('/api/learning',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(33000)});
+        const result=await response.json();
+        if(!isCurrent(request,user))throw Error();
+        if(!response.ok)throw Error(result.error);
+        return result;
+      });
+    }
     const list = $('#enrollmentList'); list.innerHTML = '<div class="portal-card">Завантаження реєстрацій…</div>';
     try {
       const token = await within(user.getIdToken(),12000);
@@ -175,32 +178,10 @@
       if (!isCurrent(request,user)) return;
       if($('#adminLink'))$('#adminLink').hidden=!(response.ok && data.canAdmin);
       if (!response.ok) {
-        pane.innerHTML=list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
+        list.innerHTML='<div class="portal-card">'+escapeHtml(data.error || 'Не вдалося отримати дані кабінету.')+'</div>';
         return;
       }
       const docs=$("#personalDocs");if(docs&&window.DPUContracts){const root=document.createElement("div");docs.replaceChildren(root);window.DPUContracts(root,user);}
-      const programs=(data.enrollments||[]).filter(a=>a.enrolled);
-      openLearning=()=>{
-        openLearning=null;
-        if(!programs.length){
-          pane.innerHTML='<div class="lr lr-box lr-grid"><h3>Ще немає підтверджених зарахувань</h3><p>Програма з’явиться тут, коли Центр підтвердить зарахування. Переглянути статус заявки можна у вкладці «Кабінет».</p><a class="refresh" href="#account">До моїх заявок →</a></div>';
-          return;
-        }
-        if(!window.DPULearn){pane.textContent='Не вдалося відкрити навчання. Перезавантажте сторінку.';return;}
-        const root=document.createElement('div');
-        pane.replaceChildren(root);
-        window.DPULearn.learner(root,user.uid,async body=>{
-          const token=await within(user.getIdToken(),12000);
-          if(!isCurrent(request,user))throw Error();
-          const response=await fetch('/api/learning',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-            body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(33000)});
-          const result=await response.json();
-          if(!isCurrent(request,user))throw Error();
-          if(!response.ok)throw Error(result.error);
-          return result;
-        },programs);
-      };
-      section();
       if (!data.enrollments || !data.enrollments.length) { list.innerHTML = '<div class="portal-card">Поки що немає опрацьованих заявок. Після реєстрації через Google Форму інформація з’явиться тут.</div>'; return; }
       list.onsubmit=e=>sendTransfer(e,user,data.enrollments,request);
       list.innerHTML = data.enrollments.map(item => {
@@ -212,7 +193,7 @@
       }).join('');
     } catch (_) {
       if (!isCurrent(request,user)) return;
-      pane.innerHTML=list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
+      list.innerHTML='<div class="portal-card">Не вдалося завантажити дані. Перевірте з’єднання та натисніть «Оновити заявки».</div>';
     }
   }
   function friendlyError(err) { const map={'auth/timeout':'Сервер довго не відповідає. Перевірте з’єднання та повторіть спробу.','auth/wrong-password':'Неправильна електронна пошта або пароль.','auth/invalid-credential':'Неправильна електронна пошта або пароль.','auth/user-not-found':'Неправильна електронна пошта або пароль.','auth/too-many-requests':'Забагато спроб. Спробуйте пізніше.','auth/network-request-failed':'Помилка мережі. Перевірте підключення.'}; return map[err.code] || 'Сталася помилка. Спробуйте знову.'; }

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b55"><title>Мої програми | ДПУ</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=5.4.0"><link rel="stylesheet" href="/portal.css?v=5.4.0">
+  <link rel="stylesheet" href="/shared.css">
+  <link rel="stylesheet" href="/learning.css?v=5.3.0">
+</head>
+<body class="portal-page">
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="/"><span class="brand-mark"><span>Д</span><i></i></span><span class="brand-copy"><strong>ЦЕНТР ПРОФЕСІЙНОГО РОЗВИТКУ</strong><small>у системі управління державними фінансами</small></span></a>
+    <nav class="main-nav portal-nav"><a href="/">На головну</a><button class="nav-cta" id="logoutBtn" hidden>Вийти</button></nav>
+  </div></header>
+  <main class="portal-main"><div class="container portal-container">
+    <div class="section-kicker">ДЕРЖАВНИЙ ПОДАТКОВИЙ УНІВЕРСИТЕТ</div>
+    <h1>Мої <em>програми</em></h1>
+    <p class="portal-lead">Увійдіть, щоб відкрити матеріали занять, пройти тестування й отримати сертифікат.</p>
+    <div class="auth-layout">
+    <section class="portal-card" id="authCard">
+      <div class="portal-tabs"><button class="portal-tab active" data-tab="login">Вхід</button><button class="portal-tab" data-tab="reset">Відновити пароль</button></div>
+      <form method="post" id="loginForm" class="portal-form"><label>Електронна пошта<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required placeholder="Ваш пароль"></label><button class="button button-primary" id="signInButton" type="submit">Перейти до навчання →</button></form>
+      <form id="resetForm" class="portal-form" hidden><label>Електронна пошта<input type="email" id="resetEmail" autocomplete="email" required placeholder="name@example.com"></label><button class="button button-primary" type="submit">Надіслати посилання для зміни пароля →</button></form>
+      <p class="portal-message" id="authMessage" role="status"></p>
+    </section>
+    <aside class="first-visit" id="firstVisit">
+      <h2>Доступ до навчання</h2>
+      <ol>
+        <li>Використовуйте пошту й пароль від кабінету слухача.</li>
+        <li>Програма з’явиться тут після того, як Центр підтвердить зарахування.</li>
+        <li>Оберіть програму. Під матеріалами ви знайдете підсумковий тест і дату його відкриття.</li>
+      </ol>
+      <p>Ще не подали заявку? <a href="/#catalog">Переглянути навчальні програми →</a></p>
+    </aside>
+    </div>
+    <section class="portal-card" id="verification" hidden>
+      <h2>Підтвердьте електронну пошту</h2>
+      <p>Щоб відкрити свої програми, отримайте лист і перейдіть за посиланням у ньому. Потім поверніться сюди.</p>
+      <button class="button button-primary" id="sendVerify">Надіслати лист</button>
+      <button class="button" id="checkVerify">Я підтвердив адресу</button>
+      <p id="verifyMessage" role="status"></p>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="dashboard-heading"><div><div class="section-kicker">ОСОБИСТА ІНФОРМАЦІЯ</div><h2 id="welcomeName">Мої програми</h2></div><div class="account-tools">
+          <p class="account-email" id="accountEmail"></p>
+          <a class="refresh" id="adminLink" href="/admin" hidden>Керування сайтом ↗</a>
+          <button type="button" class="refresh" id="refreshAccount">Оновити програми</button>
+        </div></div>
+      <section id="programPane" aria-label="Зараховані програми"></section>
+    </section>
+  </div></main>
+  <footer class="site-footer"><div class="container footer-bottom"><span>© <span id="year"></span> Державний податковий університет</span><a href="/admin">Кабінет адміністратора ↗</a></div></footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="/config.js?v=5.0.0"></script><script src="/shared.js"></script><script src="/layout.js?v=5.4.0"></script><script src="/learning.js?v=5.4.0"></script><script src="/portal.js?v=5.4.0"></script>
+</body></html>

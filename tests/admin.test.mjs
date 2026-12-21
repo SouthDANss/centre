@@ -631,3 +631,21 @@ test('Зміни під час відліку діють для наступно
   assert.equal(failed.tests[0].minutes,7);
   assert.equal(failed.tests[0].used,1);
 });
+
+test('Сторінка «Мої програми» повертає тільки власні підтверджені програми без рахунків і персональних даних',async t=>{
+  const {db,ok}=studyAPI(t);
+  db.Programs[1][12]=JSON.stringify([{title:'Конспект',access:'enrolled',kind:'text',text:'Нотатки'}]);
+  const mine=async()=>ok({action:'mine'},learner);
+  const before=await mine();
+  assert.equal(before.canAdmin,false);
+  assert.deepEqual(before.programs,[{applicationId:'A1',programTitle:'Практичний курс Excel',hours:'',
+    materials:[{kind:'text',access:'enrolled',title:'Конспект',text:'Нотатки'}]}]);
+  db.Enrollments[1][9]='На розгляді';
+  assert.deepEqual((await mine()).programs,[]);
+  db.Enrollments[1][9]='Зараховано';db.Enrollments[1][8]='another-account';
+  assert.deepEqual((await mine()).programs,[]);
+  db.Enrollments[1][8]='';db.Enrollments[1][1]='';
+  const pending=await mine();
+  assert.equal(pending.programs.length,1);
+  assert.deepEqual(pending.items,[]);
+});

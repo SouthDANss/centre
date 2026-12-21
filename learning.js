@@ -44,18 +44,24 @@
       </details>`).join('')}
       ${!topics.length&&!list.length?'<p>Матеріали ще не додано.</p>':''}</section>`;
   }
-  async function learner(list,uid,request,programs){
+  async function learner(list,uid,request){
     list.className='lr lr-grid';
     list.innerHTML='<p role="status">Завантажуємо матеріали й тести…</p>';
-    let items;
-    try{({items}=await request({action:'mine'}));}
+    let items,programs,canAdmin;
+    try{({items,programs,canAdmin}=await request({action:'mine'}));}
     catch{
       if(!list.isConnected)return;
       list.innerHTML='<div class="lr-error">Не вдалося отримати матеріали та тести. '+button('Повторити','retry')+'</div>';
-      list.querySelector('button').onclick=()=>learner(list,uid,request,programs);
+      list.querySelector('button').onclick=()=>learner(list,uid,request);
       return;
     }
     if(!list.isConnected)return;
+    const adminLink=document.querySelector('#adminLink');
+    if(adminLink)adminLink.hidden=!canAdmin;
+    if(!programs?.length){
+      list.innerHTML='<div class="lr-box lr-grid"><h3>Ще немає підтверджених зарахувань</h3><p>Програма з’явиться тут, коли Центр підтвердить зарахування. Статус заявки можна перевірити в кабінеті слухача.</p><a class="refresh" href="/portal">До моїх заявок →</a></div>';
+      return;
+    }
     const groups=programs.map(p=>({p,item:items.find(r=>r.app===p.applicationId)}));
     const dates=({item,p})=>item?date(item.starts)+' — '+date(item.opens):p.dates?date(p.dates.from)+' — '+date(p.dates.to):'Дати уточнюються';
     list.innerHTML=`${groups.length>1?`<nav class="lr-courses" aria-label="Вибрати програму">${groups.map(({p},i)=>
